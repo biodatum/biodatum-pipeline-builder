@@ -1,0 +1,70 @@
+{
+  "id": "biodatum/inspector",
+  "label": "Inspector",
+  "category": "Assembly",
+  "summary": "Assembly errors from long reads",
+  "process": "INSPECTOR",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "assembly",
+          "accepts": [
+            "assembly",
+            "fasta"
+          ]
+        },
+        {
+          "port": "reads",
+          "accepts": [
+            "long_reads"
+          ]
+        }
+      ]
+    },
+    {
+      "value": "nanopore"
+    }
+  ],
+  "outputs": {
+    "summary": "table"
+  },
+  "userArgs": "args",
+  "version": "1.3.1",
+  "methods": "The assembly was evaluated without a reference with Inspector v{version}, using Nanopore reads (--datatype nanopore). Its QV is based on the long reads and is not comparable with a k-mer QV.",
+  "options": [
+    {
+      "key": "min_contig",
+      "label": "Min. contig length",
+      "flag": "--min_contig_length",
+      "type": "int",
+      "default": 10000,
+      "min": 0,
+      "max": 1000000000,
+      "help": "Shorter contigs are not evaluated.",
+      "say": "Contigs shorter than {v} bp were not evaluated."
+    },
+    {
+      "key": "min_contig_errors",
+      "label": "Min. contig for assembly errors",
+      "flag": "--min_contig_length_assemblyerror",
+      "type": "int",
+      "default": 1000000,
+      "min": 0,
+      "max": 1000000000,
+      "help": "Contigs checked for large errors.",
+      "say": "Structural errors were searched in contigs of at least {v} bp."
+    },
+    {
+      "key": "min_error_size",
+      "label": "Min. assembly error size",
+      "flag": "--min_assembly_error_size",
+      "type": "int",
+      "default": 50,
+      "min": 1,
+      "max": 1000000,
+      "help": "Smaller events are counted as small-scale errors.",
+      "say": "The minimum assembly error size was {v} bp."
+    }
+  ]
+}

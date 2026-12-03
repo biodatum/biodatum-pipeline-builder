@@ -1,0 +1,94 @@
+{
+  "id": "nf-core/bwa/mem",
+  "label": "BWA mem",
+  "category": "Alignment",
+  "summary": "Align short reads",
+  "process": "BWA_MEM",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "reads",
+          "accepts": [
+            "reads"
+          ]
+        }
+      ]
+    },
+    {
+      "tuple": [
+        {
+          "port": "index",
+          "accepts": [
+            "bwa_index"
+          ]
+        }
+      ]
+    },
+    {
+      "tuple": [
+        {
+          "port": "fasta",
+          "accepts": [
+            "fasta",
+            "assembly"
+          ]
+        }
+      ]
+    },
+    {
+      "value": true
+    }
+  ],
+  "outputs": {
+    "bam": "bam"
+  },
+  "config": {
+    "args": "{ \"-R '@RG\\\\tID:${meta.id}\\\\tSM:${meta.id}\\\\tPL:ILLUMINA' {userArgs}\" }"
+  },
+  "version": "0.7.19",
+  "methods": "Reads were aligned to [reference name and version] with BWA-MEM v{version} and coordinate-sorted with samtools v1.22.1. A read group with the sample name and platform ILLUMINA was added.",
+  "options": [
+    {
+      "key": "seed_length",
+      "label": "Min. seed length",
+      "flag": "-k",
+      "type": "int",
+      "default": 19,
+      "min": 1,
+      "max": 1000,
+      "help": "Shorter exact matches are not used as seeds.",
+      "say": "The minimum seed length was {v}."
+    },
+    {
+      "key": "min_score",
+      "label": "Min. alignment score",
+      "flag": "-T",
+      "type": "int",
+      "default": 30,
+      "min": 0,
+      "max": 100000,
+      "help": "Alignments with a lower score are not output.",
+      "say": "Alignments with a score below {v} were not reported."
+    },
+    {
+      "key": "mark_secondary",
+      "label": "Mark split hits secondary",
+      "flag": "-M",
+      "type": "flag",
+      "default": false,
+      "help": "Mark shorter split hits as secondary (for some older tools).",
+      "say": "Shorter split hits were marked as secondary."
+    },
+    {
+      "key": "soft_clip",
+      "label": "Soft-clip supplementary",
+      "flag": "-Y",
+      "type": "flag",
+      "default": false,
+      "help": "Use soft clipping for supplementary alignments.",
+      "say": "Supplementary alignments were soft-clipped."
+    }
+  ],
+  "userArgs": "args"
+}

@@ -1,0 +1,297 @@
+{
+  "id": "nf-core/fastp",
+  "label": "fastp",
+  "category": "Reads",
+  "summary": "Trim and filter short reads",
+  "process": "FASTP",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "reads",
+          "accepts": [
+            "reads"
+          ]
+        },
+        {
+          "port": "adapters",
+          "accepts": [
+            "fasta"
+          ],
+          "optional": true
+        }
+      ]
+    },
+    {
+      "value": false
+    },
+    {
+      "value": false
+    },
+    {
+      "value": false
+    }
+  ],
+  "outputs": {
+    "reads": "reads",
+    "json": "report"
+  },
+  "userArgs": "args",
+  "version": "1.4.0",
+  "methods": "Short reads were trimmed and filtered with fastp v{version}.",
+  "options": [
+    {
+      "key": "qualified_quality",
+      "label": "Qualified base quality",
+      "flag": "--qualified_quality_phred",
+      "type": "int",
+      "default": 15,
+      "min": 0,
+      "max": 60,
+      "help": "A base at or above this Phred score counts as qualified.",
+      "say": "A base was considered qualified at Phred {v} or higher.",
+      "aliases": [
+        "-q"
+      ]
+    },
+    {
+      "key": "unqualified_percent",
+      "label": "Max. unqualified bases (%)",
+      "flag": "--unqualified_percent_limit",
+      "type": "int",
+      "default": 40,
+      "min": 0,
+      "max": 100,
+      "help": "Reads with a larger share of unqualified bases are discarded.",
+      "say": "Reads with more than {v}% unqualified bases were discarded.",
+      "aliases": [
+        "-u"
+      ]
+    },
+    {
+      "key": "n_limit",
+      "label": "Max. N bases",
+      "flag": "--n_base_limit",
+      "type": "int",
+      "default": 5,
+      "min": 0,
+      "max": 50,
+      "help": "Reads with more N bases are discarded.",
+      "say": "Reads with more than {v} N bases were discarded.",
+      "aliases": [
+        "-n"
+      ]
+    },
+    {
+      "key": "length_required",
+      "label": "Min. read length",
+      "flag": "--length_required",
+      "type": "int",
+      "default": 15,
+      "min": 0,
+      "max": 100000,
+      "help": "Shorter reads are discarded.",
+      "say": "Reads shorter than {v} bp were discarded.",
+      "aliases": [
+        "-l"
+      ]
+    },
+    {
+      "key": "length_limit",
+      "label": "Max. read length",
+      "flag": "--length_limit",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 1000000,
+      "help": "Longer reads are discarded. 0 = no limit.",
+      "say": "Reads longer than {v} bp were discarded.",
+      "quiet": 0
+    },
+    {
+      "key": "average_quality",
+      "label": "Min. mean read quality",
+      "flag": "--average_qual",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 60,
+      "help": "0 = no requirement.",
+      "say": "Reads with a mean quality below {v} were discarded.",
+      "quiet": 0,
+      "aliases": [
+        "-e"
+      ]
+    },
+    {
+      "key": "trim_front",
+      "label": "Trim bases at 5' end",
+      "flag": "--trim_front1",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 1000,
+      "help": "Applied to both reads of a pair.",
+      "say": "{v} bases were removed from the 5' end.",
+      "quiet": 0,
+      "aliases": [
+        "-f"
+      ]
+    },
+    {
+      "key": "trim_tail",
+      "label": "Trim bases at 3' end",
+      "flag": "--trim_tail1",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 1000,
+      "help": "Applied to both reads of a pair.",
+      "say": "{v} bases were removed from the 3' end.",
+      "quiet": 0,
+      "aliases": [
+        "-t"
+      ]
+    },
+    {
+      "key": "cut_front",
+      "label": "Sliding-window cut from 5'",
+      "flag": "--cut_front",
+      "type": "flag",
+      "default": false,
+      "help": "Drop low-quality windows from the start of the read.",
+      "say": "Low-quality windows were cut from the 5' end.",
+      "aliases": [
+        "-5"
+      ]
+    },
+    {
+      "key": "cut_tail",
+      "label": "Sliding-window cut from 3'",
+      "flag": "--cut_tail",
+      "type": "flag",
+      "default": false,
+      "help": "Drop low-quality windows from the end of the read.",
+      "say": "Low-quality windows were cut from the 3' end.",
+      "aliases": [
+        "-3"
+      ]
+    },
+    {
+      "key": "cut_right",
+      "label": "Cut at first bad window",
+      "flag": "--cut_right",
+      "type": "flag",
+      "default": false,
+      "help": "Scan from 5' and remove everything from the first low-quality window.",
+      "say": "Each read was truncated at the first low-quality window.",
+      "aliases": [
+        "-r"
+      ]
+    },
+    {
+      "key": "window_size",
+      "label": "Window size",
+      "flag": "--cut_window_size",
+      "type": "int",
+      "default": 4,
+      "min": 1,
+      "max": 1000,
+      "help": "Used by the sliding-window cuts.",
+      "say": "The sliding window was {v} bp.",
+      "onlyWith": [
+        "cut_front",
+        "cut_tail",
+        "cut_right"
+      ],
+      "aliases": [
+        "-W"
+      ]
+    },
+    {
+      "key": "window_quality",
+      "label": "Window mean quality",
+      "flag": "--cut_mean_quality",
+      "type": "int",
+      "default": 20,
+      "min": 1,
+      "max": 36,
+      "help": "Used by the sliding-window cuts.",
+      "say": "The required mean window quality was Q{v}.",
+      "onlyWith": [
+        "cut_front",
+        "cut_tail",
+        "cut_right"
+      ],
+      "aliases": [
+        "-M"
+      ]
+    },
+    {
+      "key": "poly_g",
+      "label": "Always trim polyG",
+      "flag": "--trim_poly_g",
+      "type": "flag",
+      "default": false,
+      "help": "By default only done automatically for NextSeq/NovaSeq data.",
+      "say": "PolyG tail trimming was forced.",
+      "aliases": [
+        "-g"
+      ]
+    },
+    {
+      "key": "poly_x",
+      "label": "Trim polyX",
+      "flag": "--trim_poly_x",
+      "type": "flag",
+      "default": false,
+      "help": "Remove homopolymer tails at the 3' end.",
+      "say": "PolyX tails were trimmed.",
+      "aliases": [
+        "-x"
+      ]
+    },
+    {
+      "key": "correction",
+      "label": "Correct overlapping pairs",
+      "flag": "--correction",
+      "type": "flag",
+      "default": false,
+      "help": "Paired-end only.",
+      "say": "Bases in overlapping regions of read pairs were corrected.",
+      "aliases": [
+        "-c"
+      ]
+    },
+    {
+      "key": "dedup",
+      "label": "Remove duplicates",
+      "flag": "--dedup",
+      "type": "flag",
+      "default": false,
+      "help": "Drop duplicated reads or pairs.",
+      "say": "Duplicated reads were removed.",
+      "aliases": [
+        "-D"
+      ]
+    },
+    {
+      "key": "no_adapter_trimming",
+      "label": "Disable adapter trimming",
+      "flag": "--disable_adapter_trimming",
+      "type": "flag",
+      "default": false,
+      "help": "Adapters are trimmed unless this is on.",
+      "says": {
+        "true": "Adapter trimming was disabled.",
+        "false": "Adapters were trimmed; for paired-end data they were also detected from the read pairs (--detect_adapter_for_pe)."
+      },
+      "aliases": [
+        "-A"
+      ]
+    }
+  ],
+  "inputSays": {
+    "adapters": "Adapter sequences were supplied from [adapter FASTA]."
+  }
+}

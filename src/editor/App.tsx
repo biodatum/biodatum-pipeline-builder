@@ -1,0 +1,290 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import {
+  applyNodeChanges, Background, ConnectionMode, Controls, ReactFlow, ReactFlowProvider, useReactFlow,
+  type Connection, type Edge, type NodeChange,
+} from '@xyflow/react'
+import { script } from '../generator/commands.ts'
+import { fingerprint } from '../generator/fingerprint.ts'
+import { extraArgs } from '../generator/options.ts'
+import type { Graph } from '../generator/types.ts'
+import { generate } from '../generator/generate.ts'
+import { validate } from '../generator/validate.ts'
+import { CodeView } from './CodeView.tsx'
+import { catalogue, sources, templates, testData, tested } from './data.ts'
+import { downloadProject, save } from './download.ts'
+import { Finder } from './Finder.tsx'
+import { useHistory } from './history.ts'
+import * as model from './model.ts'
+import { NodeView, typeColor, type ViewNode } from './NodeView.tsx'
+import { DRAG, Palette } from './Palette.tsx'
+import { Panel } from './Panel.tsx'
+import { Resizer, usePanelWidth } from './Resizer.tsx'
+
+const nodeTypes = { step: NodeView }
+const STORE = 'biodatum-pipeline-builder:graph'
+const SHORTCUT = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘F' : 'Ctrl+F'
+const TEMPLATE_NAMES: Record<string, string> = { short_reads: 'Short reads: variants', read_qc: 'Read QC: short and long', assembly_qc: 'Assembly QC' }
+
+const LINKS = [
+  ['biodatum.io', 'https://biodatum.io/'],
+  ['Source', 'https://github.com/biodatum/biodatum-pipeline-builder'],
+  ['Impressum', 'https://biodatum.io/#/impressum'],
+  ['Datenschutz', 'https://biodatum.io/#/datenschutz'],
+]
+
+// Browser storage can be unavailable or hold something old; the editor must work without it.
+function restore(): Graph {
+  try {
+    const saved = localStorage.getItem(STORE)
+    if (saved) return model.parseGraph(JSON.parse(saved), catalogue)
+  } catch { /* start empty */ }
+  return model.emptyGraph()
+}
+
+function toView(graph: Graph, errors: string[], selected: string | null, previous: ViewNode[]): ViewNode[] {
+  const before = new Map(previous.map((n) => [n.id, n]))
+  return graph.nodes.map((node) => {
+    const spec = node.type === 'module' ? catalogue[node.module] : undefined
+    const { inputs, outputs } = model.ports(node, catalogue)
+    return {
+      ...before.get(node.id),
+      id: node.id,
+      type: 'step',
+      position: graph.layout?.[node.id] ?? { x: 0, y: 0 },
+      selected: node.id === selected,
+      data: {
+        kind: node.type,
+        title: spec?.label ?? (node.type === 'samples' ? 'Samplesheet' : 'Reference file'),
+        subtitle: node.type === 'reference' ? `--${node.param} (${node.dataType})` : (spec?.summary ?? ''),
+        inputs,
+        outputs,
+        problems: errors.filter((e) => e.startsWith(`${node.id}.`) || e.startsWith(`${node.id}:`)),
+      },
+    }
+  })
+}
+
+function Editor() {
+  const { value: graph, set: setGraph, undo, redo, canUndo, canRedo } = useHistory<Graph>(restore)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [nodes, setNodes] = useState<ViewNode[]>([])
+  const [selectedEdge, setSelectedEdge] = useState<string | null>(null)
+  const [message, setMessage] = useState('')
+  const [preview, setPreview] = useState(false)
+  const [jump, setJump] = useState(0)
+  const [panelWidth, setPanelWidth] = usePanelWidth()
+  const [finding, setFinding] = useState(false)
+  const canvas = useRef<HTMLElement>(null)
+  const flow = useReactFlow()
+  const file = useRef<HTMLInputElement>(null)
+
+  const errors = useMemo(() => (graph.nodes.length ? validate(graph, catalogue).errors : ['Add a samplesheet and some tools, or start from a template.']), [graph])
+  const code = useMemo(() => (preview && !errors.length ? generate(graph, catalogue, sources, testData).files['main.nf'] : ''), [graph, errors, preview])
+  const record = useMemo(() => (errors.length ? undefined : tested[fingerprint(graph, catalogue, sources, testData)]), [graph, errors])
+  const testedNote = record && `This exact code ran to completion (${record.tasks} tasks, ${record.date}, Nextflow ${record.nextflow}, -profile ${record.profile}) on small public data. The results were not checked for correctness.`
+
+  useEffect(() => setNodes((previous) => toView(graph, errors, selected, previous)), [graph, errors, selected])
+  useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify(graph)) } catch { /* not saved */ } }, [graph])
+
+  const edges: Edge[] = graph.edges.map(({ from, to }) => {
+    const [source, sourceHandle] = from.split('.')
+    const [target, targetHandle] = to.split('.')
+    const type = model.ports(graph.nodes.find((n) => n.id === source)!, catalogue).outputs.find((p) => p.name === sourceHandle)?.types[0] ?? ''
+    const id = `${from}>${to}`
+    return { id, source, sourceHandle, target, targetHandle, selected: id === selectedEdge, style: { stroke: typeColor(type), strokeWidth: id === selectedEdge ? 4 : 2 } }
+  })
+
+  // Ctrl/Cmd+F or +K opens the floating search, in place of the browser's own find.
+  useEffect(() => {
+    const shortcut = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !['f', 'k'].includes(e.key.toLowerCase())) return
+      e.preventDefault()
+      setFinding(true)
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [])
+
+  // Ctrl/Cmd+Z undoes, with Shift (or Ctrl+Y) redoes; text fields keep their own undo.
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase()
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || !['z', 'y'].includes(key)) return
+      if ((e.target as HTMLElement).closest('input:not([type=checkbox]), textarea, select, dialog')) return
+      e.preventDefault()
+      if (key === 'y' || e.shiftKey) redo()
+      else undo()
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  }, [undo, redo])
+
+  const ends = (c: Connection | Edge) => [`${c.source}.${c.sourceHandle}`, `${c.target}.${c.targetHandle}`] as const
+
+  const add = useCallback((what: string, at?: { x: number; y: number }) => {
+    setGraph((g) => {
+      const next = what === 'samples' ? model.addSamples(g, at) : what === 'reference' ? model.addReference(g, 'fasta', at) : model.addModule(g, what, at)
+      const added = next.nodes.find((n) => !g.nodes.some((o) => o.id === n.id))
+      if (added) setSelected(added.id)
+      return next
+    })
+  }, [])
+
+  /** A free place near the middle of what is visible. */
+  const middle = (what: string) => {
+    const box = canvas.current!.getBoundingClientRect()
+    const centre = flow.screenToFlowPosition({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
+    // 300 px holds all but the tallest tools
+    return model.freePlace(graph, catalogue, { x: centre.x - model.NODE_WIDTH / 2, y: centre.y - 60 }, what === 'samples' || what === 'reference' ? 90 : 300)
+  }
+
+  const load = (next: Graph) => {
+    setGraph(next)
+    setSelected(null)
+    setMessage('')
+    setTimeout(() => flow.fitView({ padding: 0.1, duration: 200 }), 60)
+  }
+
+  const openFile = async (input: HTMLInputElement) => {
+    const picked = input.files?.[0]
+    input.value = ''
+    if (!picked) return
+    try {
+      if (picked.size > 1_000_000) throw new Error('file too large')
+      const opened = model.parseGraph(JSON.parse(await picked.text()), catalogue)
+      // extra arguments end up in commands on the user's computer: show them before accepting the file
+      const added = opened.nodes.flatMap((n) => (n.type === 'module' && extraArgs(n) ? [`  ${n.id}: ${extraArgs(n)}`] : []))
+      const questions = [
+        ...(added.length ? [`This file adds arguments to these steps. Open it only if you trust them:\n${added.join('\n')}`] : []),
+        ...(graph.nodes.length ? ['It replaces the current pipeline.'] : []),
+      ]
+      if (questions.length && !confirm(`${questions.join('\n\n')}\n\nOpen ${picked.name}?`)) return
+      load(opened)
+    } catch (error) {
+      setMessage(`Could not open ${picked.name}: ${(error as Error).message}`)
+    }
+  }
+
+  const drop = (event: DragEvent) => {
+    const what = event.dataTransfer.getData(DRAG)
+    if (!what) return
+    event.preventDefault()
+    add(what, flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }))
+  }
+
+  return (
+    <div className="app" style={{ ['--side' as string]: `${panelWidth}px` }}>
+      <header className="bar">
+        <a href="https://biodatum.io/" className="brand">Biodatum<span>Pipeline Builder</span></a>
+        <span className="pill" title="Early version: check every pipeline before you rely on it.">Beta</span>
+        {!errors.length && <span className={`pill${record ? ' tested' : ''}`} title={testedNote ?? 'This exact combination of steps and settings has not been run.'}>{record ? '✓ Tested' : 'Not tested'}</span>}
+        <select
+          aria-label="Start from a template"
+          value=""
+          onChange={(e) => {
+            if (graph.nodes.length && !confirm('Replace the current pipeline with the template?')) return
+            load(model.parseGraph(templates[e.target.value], catalogue))
+          }}
+        >
+          <option value="" disabled>Start from a template…</option>
+          {Object.keys(templates).map((t) => <option key={t} value={t}>{TEMPLATE_NAMES[t] ?? t}</option>)}
+        </select>
+        <button type="button" onClick={() => setFinding(true)}>Find <kbd>{SHORTCUT}</kbd></button>
+        <button type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">Undo</button>
+        <button type="button" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">Redo</button>
+        <button type="button" onClick={() => load(model.arrange(graph, catalogue))}>Arrange</button>
+        <button type="button" onClick={() => file.current?.click()}>Open</button>
+        <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => openFile(e.target)} />
+        <button type="button" onClick={() => save(`${graph.name}.graph.json`, JSON.stringify(graph, null, 2) + '\n', 'application/json')}>Save</button>
+        <button type="button" onClick={() => (!graph.nodes.length || confirm('Remove all steps?')) && load(model.emptyGraph())}>Clear</button>
+        <button type="button" aria-pressed={preview} onClick={() => setPreview((p) => !p)}>Code</button>
+        <button type="button" disabled={errors.length > 0} onClick={() => save(`${graph.name}.commands.sh`, script(graph, catalogue), 'text/x-shellscript')}>
+          Export CLI
+        </button>
+        <button
+          type="button"
+          className="primary"
+          disabled={errors.length > 0}
+          onClick={() => downloadProject(graph).catch((e) => setMessage(`Download failed: ${e.message}`))}
+        >
+          Download Nextflow project
+        </button>
+      </header>
+
+      <Palette hasSamples={graph.nodes.some((n) => n.type === 'samples')} onAdd={add} />
+      {finding && (
+        <Finder hasSamples={graph.nodes.some((n) => n.type === 'samples')} onAdd={(what) => add(what, middle(what))} onClose={() => setFinding(false)} />
+      )}
+
+      <main ref={canvas} onDrop={drop} onDragOver={(e) => e.preventDefault()}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          connectionMode={ConnectionMode.Strict}
+          minZoom={0.15}
+          deleteKeyCode={['Delete', 'Backspace']}
+          onNodesChange={(changes: NodeChange<ViewNode>[]) => setNodes((n) => applyNodeChanges(changes.filter((c) => c.type !== 'remove'), n))}
+          onNodeDragStop={(_e, _node, moved) =>
+            setGraph((g) => ({ ...g, layout: { ...g.layout, ...Object.fromEntries(moved.map((n) => [n.id, n.position])) } }))}
+          onNodeClick={(_e, node) => { setSelected(node.id); setSelectedEdge(null); setJump((j) => j + 1) }}
+          onEdgeClick={(_e, edge) => { setSelectedEdge(edge.id); setSelected(null) }}
+          onPaneClick={() => { setSelected(null); setSelectedEdge(null) }}
+          isValidConnection={(c) => !model.connectionError(graph, catalogue, ...ends(c))}
+          onConnect={(c) => { setMessage(''); setGraph((g) => model.connect(g, catalogue, ...ends(c))) }}
+          onConnectEnd={(_e, state) => {
+            if (state.isValid === false && state.fromHandle && state.toHandle) {
+              const [out, into] = state.fromHandle.type === 'source' ? [state.fromHandle, state.toHandle] : [state.toHandle, state.fromHandle]
+              setMessage(model.connectionError(graph, catalogue, `${out.nodeId}.${out.id}`, `${into.nodeId}.${into.id}`) ?? '')
+            }
+          }}
+          onBeforeDelete={async () => {
+            // the graph is the source of truth: apply the deletion there
+            setGraph((g) => {
+              if (selected) return model.removeNode(g, selected)
+              if (selectedEdge) return model.disconnect(g, ...(selectedEdge.split('>') as [string, string]))
+              return g
+            })
+            setSelected(null)
+            setSelectedEdge(null)
+            return false
+          }}
+        >
+          <Background gap={24} />
+          <Controls showInteractive={false} />
+        </ReactFlow>
+        {preview && <CodeView code={code} node={graph.nodes.find((n) => n.id === selected)} jump={jump} onClose={() => setPreview(false)} />}
+        {message && <div className="toast" role="status">{message}<button type="button" onClick={() => setMessage('')} aria-label="Dismiss">×</button></div>}
+      </main>
+
+      <Resizer width={panelWidth} onResize={setPanelWidth} />
+      <aside>
+        <Panel graph={graph} node={graph.nodes.find((n) => n.id === selected)} onChange={setGraph} onSelect={setSelected} />
+        <section>
+          <h2>{errors.length ? `To do (${errors.length})` : 'Ready'}</h2>
+          {errors.length ? (
+            <ul className="problems">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
+          ) : (
+            <>
+              <p className="ready">All connections are complete.</p>
+              <p className="muted">{testedNote ?? 'Not tested: this exact combination of steps and settings has not been run.'}</p>
+            </>
+          )}
+          <p className="muted">Matching data types does not make a pipeline scientifically sound: check the steps and settings. Your pipeline stays in this browser; nothing is uploaded.</p>
+        </section>
+        <footer className="legal muted">
+          <p>Modules come from nf-core/modules and Biodatum Bricks (MIT). Not affiliated with or endorsed by nf-core.</p>
+          <p>
+            {LINKS.map(([label, url]) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{label}</a>)}
+          </p>
+        </footer>
+      </aside>
+    </div>
+  )
+}
+
+export const App = () => (
+  <ReactFlowProvider>
+    <Editor />
+  </ReactFlowProvider>
+)

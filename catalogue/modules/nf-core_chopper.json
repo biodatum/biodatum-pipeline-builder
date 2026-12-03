@@ -1,0 +1,100 @@
+{
+  "id": "nf-core/chopper",
+  "label": "Chopper",
+  "category": "Reads",
+  "summary": "Filter long reads",
+  "process": "CHOPPER",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "reads",
+          "accepts": [
+            "long_reads"
+          ]
+        }
+      ]
+    },
+    {
+      "value": []
+    }
+  ],
+  "outputs": {
+    "fastq": "long_reads"
+  },
+  "userArgs": "args2",
+  "version": "0.14.1",
+  "methods": "Long reads were filtered with chopper v{version}.",
+  "options": [
+    {
+      "key": "quality",
+      "label": "Min. mean read quality",
+      "flag": "-q",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 60,
+      "help": "Tool default 0; the builder uses 10.",
+      "say": "Reads with a mean quality below {v} were discarded.",
+      "preset": 10,
+      "quiet": 0,
+      "aliases": [
+        "--quality"
+      ]
+    },
+    {
+      "key": "min_length",
+      "label": "Min. read length",
+      "flag": "-l",
+      "type": "int",
+      "default": 1,
+      "min": 0,
+      "max": 10000000,
+      "help": "Tool default 1; the builder uses 500.",
+      "say": "Reads shorter than {v} bp were discarded.",
+      "preset": 500,
+      "quiet": 1,
+      "aliases": [
+        "--minlength"
+      ]
+    },
+    {
+      "key": "max_length",
+      "label": "Max. read length",
+      "flag": "--maxlength",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 100000000,
+      "help": "0 = no limit.",
+      "say": "Reads longer than {v} bp were discarded.",
+      "quiet": 0
+    },
+    {
+      "key": "headcrop",
+      "label": "Trim bases at 5' end",
+      "flag": "--headcrop",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 100000,
+      "help": "Fixed number of bases.",
+      "say": "{v} bases were removed from the start of each read.",
+      "quiet": 0,
+      "also": "--trim-approach fixed-crop"
+    },
+    {
+      "key": "tailcrop",
+      "label": "Trim bases at 3' end",
+      "flag": "--tailcrop",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 100000,
+      "help": "Fixed number of bases.",
+      "say": "{v} bases were removed from the end of each read.",
+      "quiet": 0,
+      "also": "--trim-approach fixed-crop"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "name": "sample-and-ref",
+  "nodes": [
+    {
+      "id": "samples",
+      "type": "samples",
+      "columns": [
+        "assembly"
+      ]
+    },
+    {
+      "id": "kmer_db",
+      "type": "reference",
+      "dataType": "yak",
+      "param": "yak"
+    },
+    {
+      "id": "qv",
+      "type": "module",
+      "module": "biodatum/yak/qv"
+    }
+  ],
+  "edges": [
+    {
+      "from": "samples.assembly",
+      "to": "qv.assembly"
+    },
+    {
+      "from": "kmer_db.file",
+      "to": "qv.yak"
+    }
+  ]
+}

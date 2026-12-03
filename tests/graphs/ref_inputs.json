@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "name": "ref-inputs",
+  "description": "Short reads: trimming, alignment, duplicate marking, coverage and variant calling (one VCF per sample).",
+  "nodes": [
+    {
+      "id": "samples",
+      "type": "samples",
+      "columns": [
+        "reads"
+      ]
+    },
+    {
+      "id": "genome",
+      "type": "reference",
+      "dataType": "fasta",
+      "param": "fasta"
+    },
+    {
+      "id": "trim",
+      "type": "module",
+      "module": "nf-core/fastp"
+    },
+    {
+      "id": "bwa_index",
+      "type": "module",
+      "module": "nf-core/bwa/index"
+    },
+    {
+      "id": "faidx",
+      "type": "module",
+      "module": "nf-core/samtools/faidx"
+    },
+    {
+      "id": "dict",
+      "type": "module",
+      "module": "nf-core/gatk4/createsequencedictionary"
+    },
+    {
+      "id": "align",
+      "type": "module",
+      "module": "nf-core/bwa/mem"
+    },
+    {
+      "id": "markdup",
+      "type": "module",
+      "module": "nf-core/picard/markduplicates"
+    },
+    {
+      "id": "bam_index",
+      "type": "module",
+      "module": "nf-core/samtools/index"
+    },
+    {
+      "id": "coverage",
+      "type": "module",
+      "module": "nf-core/mosdepth"
+    },
+    {
+      "id": "call",
+      "type": "module",
+      "module": "nf-core/gatk4/haplotypecaller"
+    },
+    {
+      "id": "report",
+      "type": "module",
+      "module": "nf-core/multiqc"
+    },
+    {
+      "id": "flagstat",
+      "type": "module",
+      "module": "nf-core/samtools/flagstat"
+    },
+    {
+      "id": "genome_index",
+      "type": "reference",
+      "dataType": "fai",
+      "param": "fai"
+    }
+  ],
+  "edges": [
+    {
+      "from": "samples.reads",
+      "to": "trim.reads"
+    },
+    {
+      "from": "genome.file",
+      "to": "bwa_index.fasta"
+    },
+    {
+      "from": "genome.file",
+      "to": "faidx.fasta"
+    },
+    {
+      "from": "genome.file",
+      "to": "dict.fasta"
+    },
+    {
+      "from": "trim.reads",
+      "to": "align.reads"
+    },
+    {
+      "from": "bwa_index.index",
+      "to": "align.index"
+    },
+    {
+      "from": "genome.file",
+      "to": "align.fasta"
+    },
+    {
+      "from": "align.bam",
+      "to": "markdup.bam"
+    },
+    {
+      "from": "markdup.bam",
+      "to": "bam_index.bam"
+    },
+    {
+      "from": "markdup.bam",
+      "to": "coverage.bam"
+    },
+    {
+      "from": "bam_index.index",
+      "to": "coverage.bai"
+    },
+    {
+      "from": "markdup.bam",
+      "to": "call.bam"
+    },
+    {
+      "from": "bam_index.index",
+      "to": "call.bai"
+    },
+    {
+      "from": "genome.file",
+      "to": "call.fasta"
+    },
+    {
+      "from": "faidx.fai",
+      "to": "call.fai"
+    },
+    {
+      "from": "dict.dict",
+      "to": "call.dict"
+    },
+    {
+      "from": "trim.json",
+      "to": "report.reports"
+    },
+    {
+      "from": "markdup.metrics",
+      "to": "report.reports"
+    },
+    {
+      "from": "coverage.summary_txt",
+      "to": "report.reports"
+    },
+    {
+      "from": "coverage.global_txt",
+      "to": "report.reports"
+    },
+    {
+      "from": "genome.file",
+      "to": "markdup.fasta"
+    },
+    {
+      "from": "markdup.bam",
+      "to": "flagstat.bam"
+    },
+    {
+      "from": "bam_index.index",
+      "to": "flagstat.bai"
+    },
+    {
+      "from": "flagstat.flagstat",
+      "to": "report.reports"
+    },
+    {
+      "from": "genome_index.file",
+      "to": "markdup.fai"
+    }
+  ]
+}

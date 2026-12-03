@@ -1,0 +1,128 @@
+{
+  "id": "nf-core/mosdepth",
+  "label": "mosdepth",
+  "category": "Quality control",
+  "summary": "Depth of coverage",
+  "process": "MOSDEPTH",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "bam",
+          "accepts": [
+            "bam"
+          ]
+        },
+        {
+          "port": "bai",
+          "accepts": [
+            "bai"
+          ]
+        },
+        {
+          "port": "bed",
+          "accepts": [
+            "bed"
+          ],
+          "optional": true
+        }
+      ]
+    },
+    {
+      "tuple": [
+        {
+          "port": "fasta",
+          "accepts": [
+            "fasta"
+          ],
+          "optional": true
+        }
+      ]
+    },
+    {
+      "value": []
+    }
+  ],
+  "outputs": {
+    "summary_txt": "report",
+    "global_txt": "report"
+  },
+  "userArgs": "args",
+  "version": "0.3.14",
+  "methods": "Depth of coverage was calculated with mosdepth v{version}.",
+  "options": [
+    {
+      "key": "no_per_base",
+      "label": "Skip per-base depth",
+      "flag": "--no-per-base",
+      "type": "flag",
+      "default": false,
+      "help": "Faster and much smaller output. The builder turns it on.",
+      "say": "Per-base depth was not written.",
+      "preset": true,
+      "aliases": [
+        "-n"
+      ]
+    },
+    {
+      "key": "window",
+      "label": "Window size (bp)",
+      "flag": "--by",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 1000000000,
+      "help": "Mean depth per window. 0 = none. Not with a BED input.",
+      "say": "Mean depth was reported in {v} bp windows.",
+      "quiet": 0,
+      "notWithPort": "bed",
+      "aliases": [
+        "-b"
+      ]
+    },
+    {
+      "key": "mapq",
+      "label": "Min. mapping quality",
+      "flag": "--mapq",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 255,
+      "help": "Reads below are ignored.",
+      "say": "Reads with mapping quality below {v} were ignored.",
+      "quiet": 0,
+      "aliases": [
+        "-Q"
+      ]
+    },
+    {
+      "key": "exclude_flags",
+      "label": "Exclude SAM flags",
+      "flag": "--flag",
+      "type": "int",
+      "default": 1796,
+      "min": 0,
+      "max": 4095,
+      "help": "1796 = unmapped, secondary, failed QC, duplicate.",
+      "say": "Reads with any of the SAM flag bits {v} were excluded.",
+      "aliases": [
+        "-F"
+      ]
+    },
+    {
+      "key": "fast_mode",
+      "label": "Fast mode",
+      "flag": "--fast-mode",
+      "type": "flag",
+      "default": false,
+      "help": "Do not look at CIGAR operations or correct mate overlaps.",
+      "say": "Fast mode was used (no CIGAR or mate-overlap correction).",
+      "aliases": [
+        "-x"
+      ]
+    }
+  ],
+  "inputSays": {
+    "bed": "Mean depth was reported for the regions in [BED file]."
+  }
+}

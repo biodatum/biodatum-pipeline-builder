@@ -1,0 +1,30 @@
+{
+  "id": "nf-core/samtools/flagstat",
+  "label": "samtools flagstat",
+  "category": "Quality control",
+  "summary": "Alignment counts",
+  "process": "SAMTOOLS_FLAGSTAT",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "bam",
+          "accepts": [
+            "bam"
+          ]
+        },
+        {
+          "port": "bai",
+          "accepts": [
+            "bai"
+          ]
+        }
+      ]
+    }
+  ],
+  "outputs": {
+    "flagstat": "report"
+  },
+  "version": "1.25",
+  "methods": "Alignment counts were summarised with samtools flagstat v{version}."
+}

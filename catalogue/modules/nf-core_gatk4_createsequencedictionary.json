@@ -1,0 +1,24 @@
+{
+  "id": "nf-core/gatk4/createsequencedictionary",
+  "label": "Sequence dictionary",
+  "category": "Reference",
+  "summary": "Dictionary of a FASTA (GATK)",
+  "process": "GATK4_CREATESEQUENCEDICTIONARY",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "fasta",
+          "accepts": [
+            "fasta"
+          ]
+        }
+      ]
+    }
+  ],
+  "outputs": {
+    "dict": "dict"
+  },
+  "version": "4.7.0.0",
+  "methods": "The sequence dictionary of the reference was created with GATK CreateSequenceDictionary v{version} (gatk4-lite)."
+}

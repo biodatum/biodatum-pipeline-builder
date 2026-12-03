@@ -1,0 +1,12 @@
+{
+  "nf-core": {
+    "url": "https://github.com/nf-core/modules.git",
+    "commit": "117f127f95a7626b2f2e400e9e5d50c0858fc52d",
+    "branch": "master"
+  },
+  "biodatum": {
+    "url": "https://github.com/biodatum/nf-modules.git",
+    "commit": "95d73febc7ad546dc20862ad5c6fc6d71b801e79",
+    "branch": "main"
+  }
+}

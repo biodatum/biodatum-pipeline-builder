@@ -1,0 +1,24 @@
+{
+  "id": "nf-core/samtools/index",
+  "label": "samtools index",
+  "category": "Alignment",
+  "summary": "Index a BAM file",
+  "process": "SAMTOOLS_INDEX",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "bam",
+          "accepts": [
+            "bam"
+          ]
+        }
+      ]
+    }
+  ],
+  "outputs": {
+    "index": "bai"
+  },
+  "version": "1.25",
+  "methods": "Alignments were indexed with samtools v{version}."
+}

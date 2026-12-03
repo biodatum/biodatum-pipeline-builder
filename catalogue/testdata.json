@@ -1,0 +1,56 @@
+{
+  "source": "nf-core/test-datasets (MIT) at commit 3583d74",
+  "sets": [
+    {
+      "id": "reads",
+      "label": "one human sample with short reads, one bacterial sample (Bacteroides fragilis) with short and long reads",
+      "samples": [
+        {
+          "sample": "human1",
+          "fastq_1": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test_1.fastq.gz",
+          "fastq_2": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test_2.fastq.gz"
+        },
+        {
+          "sample": "bfra",
+          "fastq_1": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/prokaryotes/bacteroides_fragilis/illumina/fastq/test1_1.fastq.gz",
+          "fastq_2": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/prokaryotes/bacteroides_fragilis/illumina/fastq/test1_2.fastq.gz",
+          "long_reads": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/prokaryotes/bacteroides_fragilis/nanopore/fastq/test.fastq.gz"
+        }
+      ],
+      "references": {}
+    },
+    {
+      "id": "assembly",
+      "label": "one bacterial sample (Bacteroides fragilis) with short reads, long reads and an assembly",
+      "samples": [
+        {
+          "sample": "bfra",
+          "fastq_1": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/prokaryotes/bacteroides_fragilis/illumina/fastq/test1_1.fastq.gz",
+          "fastq_2": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/prokaryotes/bacteroides_fragilis/illumina/fastq/test1_2.fastq.gz",
+          "long_reads": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/prokaryotes/bacteroides_fragilis/nanopore/fastq/test.fastq.gz",
+          "assembly": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/prokaryotes/bacteroides_fragilis/illumina/fasta/test1.contigs.fa.gz"
+        }
+      ],
+      "references": {}
+    },
+    {
+      "id": "human",
+      "label": "two small human samples with short reads and a matching 40 kb reference",
+      "samples": [
+        {
+          "sample": "human1",
+          "fastq_1": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test_1.fastq.gz",
+          "fastq_2": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test_2.fastq.gz"
+        },
+        {
+          "sample": "human2",
+          "fastq_1": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test2_1.fastq.gz",
+          "fastq_2": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test2_2.fastq.gz"
+        }
+      ],
+      "references": {
+        "fasta": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/genome/genome.fasta"
+      }
+    }
+  ]
+}

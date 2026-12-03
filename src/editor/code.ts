@@ -1,0 +1,45 @@
+// Highlighting and section lookup for the generated main.nf; no UI.
+import type { GraphNode } from '../generator/types.ts'
+
+export type Kind = 'comment' | 'string' | 'keyword' | 'process' | 'channel' | 'method' | 'number' | ''
+export interface Token { text: string; kind: Kind }
+
+// Enough for the Groovy the generator writes: one line at a time, no multi-line strings or block comments.
+const KINDS: Kind[] = ['comment', 'string', 'keyword', 'process', 'channel', 'method', 'number']
+const PATTERN = /(\/\/.*$|^#!.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(include|workflow|from|if|def|as|new|true|false|null|error)\b|\b([A-Z][A-Z0-9_]{2,})\b|(\bparams\.\w+|\bch_\w+|\bchannel\b)|((?<=\.)[a-zA-Z]\w*(?=\s*[({]))|\b(\d+)\b/g
+
+export function highlight(line: string): Token[] {
+  const tokens: Token[] = []
+  let done = 0
+  for (const match of line.matchAll(PATTERN)) {
+    if (match.index > done) tokens.push({ text: line.slice(done, match.index), kind: '' })
+    tokens.push({ text: match[0], kind: KINDS[match.slice(1).findIndex((g) => g !== undefined)] })
+    done = match.index + match[0].length
+  }
+  if (done < line.length) tokens.push({ text: line.slice(done), kind: '' })
+  return tokens
+}
+
+/** First and last line (counted from 0) of the part of main.nf that belongs to a node, or null. */
+export function section(code: string, node: GraphNode): [number, number] | null {
+  const lines = code.split('\n')
+  const find = (test: (line: string) => boolean, from = 0) => lines.findIndex((l, i) => i >= from && test(l.trim()))
+  const blockEnd = (start: number) => {
+    const blank = find((l) => l === '', start)
+    return (blank < 0 ? lines.length : blank) - 1
+  }
+  if (node.type === 'module') {
+    const start = find((l) => l.startsWith(`// ${node.id}: `))
+    return start < 0 ? null : [start, blockEnd(start)]
+  }
+  if (node.type === 'reference') {
+    const start = find((l) => l.startsWith(`if( !params.${node.param} )`))
+    return start < 0 ? null : [start, blockEnd(start)]
+  }
+  // the samplesheet: from its check to the last column channel, before the first step
+  const start = find((l) => l.startsWith('if( !params.input )'))
+  if (start < 0) return null
+  let end = find((l) => l.startsWith('// '), start) - 1
+  while (end > start && lines[end].trim() === '') end--
+  return [start, end]
+}

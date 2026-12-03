@@ -1,0 +1,23 @@
+{
+  "7325daf08431ea42": {
+    "template": "read_qc",
+    "date": "2026-12-03",
+    "nextflow": "25.04.6",
+    "profile": "test,mamba",
+    "tasks": 10
+  },
+  "02cb7330b191b545": {
+    "template": "assembly_qc",
+    "date": "2026-12-03",
+    "nextflow": "25.04.6",
+    "profile": "test,mamba",
+    "tasks": 4
+  },
+  "3aa7372fb6a146eb": {
+    "template": "short_reads",
+    "date": "2026-12-03",
+    "nextflow": "25.04.6",
+    "profile": "test,mamba",
+    "tasks": 16
+  }
+}

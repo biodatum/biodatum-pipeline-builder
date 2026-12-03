@@ -1,0 +1,314 @@
+// End-to-end test of the built editor in Chromium: build a pipeline by clicking and compare the download with the generator.
+// Needs `npm run build`. CHROME: path of a Chromium executable (default: Playwright's cache).
+// SHOTS: directory for screenshots (default: build/shots).
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { chromium, type Page } from 'playwright-core'
+import { strFromU8, unzipSync } from 'fflate'
+import { assemble } from '../src/generator/assemble.ts'
+import { generate } from '../src/generator/generate.ts'
+import { loadCatalogue, loadModuleFiles, loadSources, root, loadTestData } from '../src/load.ts'
+import { fingerprint } from '../src/generator/fingerprint.ts'
+import type { Graph } from '../src/generator/types.ts'
+
+function findChrome(): string {
+  const cache = join(homedir(), '.cache', 'ms-playwright')
+  const dir = readdirSync(cache).filter((d) => /^chromium-\d+$/.test(d)).sort().at(-1)
+  assert.ok(dir, 'no Chromium found: set CHROME')
+  return join(cache, dir, 'chrome-linux64', 'chrome')
+}
+
+const shots = process.env.SHOTS ?? join(root, 'build', 'shots')
+mkdirSync(shots, { recursive: true })
+const url = 'http://127.0.0.1:4317/'
+const server = spawn(join(root, 'node_modules', '.bin', 'vite'), ['preview', '--host', '127.0.0.1', '--port', '4317', '--strictPort'], { cwd: root, stdio: 'ignore' })
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? findChrome() })
+const errors: string[] = []
+
+async function open(width: number, height: number): Promise<Page> {
+  const page = await browser.newPage({ viewport: { width, height }, acceptDownloads: true })
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('dialog', (d) => d.accept())
+  page.on('request', (r) => { if (!r.url().startsWith(url) && !r.url().startsWith('blob:') && !r.url().startsWith('data:')) errors.push(`external request: ${r.url()}`) })
+  for (let i = 0; ; i++) {
+    try { await page.goto(url); break } catch (e) { if (i > 40) throw e; await page.waitForTimeout(250) }
+  }
+  return page
+}
+
+const port = (page: Page, side: 'in' | 'out', ref: string) => page.locator(`[data-port="${side}:${ref}"]`)
+const edgeCount = (page: Page) => page.locator('.react-flow__edge').count()
+async function link(page: Page, from: string, to: string) {
+  await port(page, 'out', from).click()
+  await port(page, 'in', to).click()
+}
+async function field(page: Page, label: string, value: string) {
+  const input = page.getByRole('textbox', { name: label, exact: true })
+  await input.fill(value)
+  await input.press('Enter')
+}
+
+try {
+  const template: Graph = JSON.parse(readFileSync(join(root, 'templates', 'short_reads.json'), 'utf8'))
+  const page = await open(1700, 1000)
+  const download = page.getByRole('button', { name: 'Download Nextflow project' })
+  assert.ok(await download.isDisabled(), 'an empty pipeline cannot be downloaded')
+  await page.screenshot({ path: join(shots, '1-empty.png') })
+
+  // build the short-read template by hand
+  await field(page, 'Name', template.name)
+  await field(page, 'Description', template.description!)
+  for (const node of template.nodes) {
+    await page.locator(`[data-add="${node.type === 'module' ? node.module : node.type}"]`).click()
+    await field(page, 'Step name', node.id)
+  }
+  await page.getByRole('button', { name: 'Arrange' }).click()
+  await page.waitForTimeout(600)
+  for (const { from, to } of template.edges) await link(page, from, to)
+  assert.equal(await edgeCount(page), template.edges.length, 'every connection was made')
+
+  // a wrong connection is refused
+  await link(page, 'samples.reads', 'markdup.bam')
+  assert.equal(await edgeCount(page), template.edges.length, 'mismatched types stay unconnected')
+  await page.locator('.react-flow__pane').click({ position: { x: 5, y: 5 } })
+
+  await page.screenshot({ path: join(shots, '2-built.png') })
+  assert.ok(await download.isEnabled(), `still to do: ${await page.locator('.problems').allInnerTexts()}`)
+  const [file] = await Promise.all([page.waitForEvent('download'), download.click()])
+  const zip = unzipSync(readFileSync(await file.path()))
+  const downloaded = Object.fromEntries(Object.entries(zip).map(([p, data]) => [p.replace(`${template.name}/`, ''), strFromU8(data)]))
+  const project = generate(template, loadCatalogue(), loadSources(), loadTestData())
+  const expected = assemble(project, loadModuleFiles(project.modules))
+  assert.deepEqual(Object.keys(downloaded).sort(), Object.keys(expected).sort())
+  for (const path of Object.keys(expected)) assert.equal(downloaded[path], expected[path], path)
+  console.log(`PASS built by clicking: ${Object.keys(expected).length} files identical to the command line`)
+
+  // code preview, extra arguments, deleting, reload
+  // code view: highlighting, line numbers, jump to a step, text size
+  await page.getByRole('button', { name: 'Code', exact: true }).click()
+  const view = page.locator('.code-body')
+  assert.match(await view.innerText(), /GATK4_HAPLOTYPECALLER/)
+  const mainNf = expected['main.nf'].replace(/\n$/, '')
+  assert.equal(await view.locator('li').count(), mainNf.split('\n').length, 'one numbered line per line of code')
+  assert.equal((await view.locator('code').allTextContents()).join(''), `${mainNf}\n`, 'highlighting keeps the text')
+  assert.equal(await view.locator('li').first().locator('.number').innerText(), '1')
+  assert.ok((await view.locator('.tok-process').count()) > 5 && (await view.locator('.tok-string').count()) > 5)
+  for (const step of ['report', 'trim', 'genome', 'samples']) {
+    // the code covers part of the canvas: send the click to the node itself
+    await page.locator(`.react-flow__node[data-id="${step}"]`).dispatchEvent('click')
+    await page.waitForTimeout(700)
+    const marked = view.locator('li.marked')
+    assert.ok((await marked.count()) > 0, `${step} is marked`)
+    const [box, row] = [await view.boundingBox(), await marked.first().boundingBox()]
+    assert.ok(row!.y >= box!.y - 1 && row!.y < box!.y + box!.height, `${step} is scrolled into view`)
+    const text = await marked.allInnerTexts()
+    const wanted = { report: /MULTIQC\(/, trim: /FASTP\(/, genome: /ch_fasta = channel\.value/, samples: /splitCsv[\s\S]*ch_reads/ }[step]!
+    assert.match(text.join('\n'), wanted, step)
+  }
+  await page.locator('.react-flow__node[data-id="call"]').dispatchEvent('click')
+  await page.waitForTimeout(700)
+  await page.screenshot({ path: join(shots, '7-code.png') })
+  const size = () => view.evaluate((e) => getComputedStyle(e).fontSize)
+  assert.equal(await size(), '13px')
+  await page.getByRole('button', { name: 'Larger text' }).click()
+  await page.getByRole('button', { name: 'Larger text' }).click()
+  assert.equal(await size(), '15px')
+  await page.getByRole('button', { name: 'Smaller text' }).click()
+  assert.equal(await size(), '14px')
+  await page.getByRole('button', { name: 'Reset text size' }).click()
+  assert.equal(await size(), '13px')
+  await page.locator('.code-bar').screenshot({ path: join(shots, '8-code-bar.png') })
+  await page.getByRole('button', { name: 'Close code' }).click()
+  assert.equal(await page.locator('.code').count(), 0)
+  console.log('PASS code view')
+  // settings, the default toggle and the methods text
+  await page.locator('[data-node="trim"] header').click()
+  const toggle = page.getByLabel('Use default settings')
+  const minLength = page.getByLabel('Min. read length', { exact: true })
+  assert.equal(await toggle.isChecked(), true)
+  assert.equal(await minLength.isDisabled(), true)
+  assert.equal(await minLength.inputValue(), '15')
+  const text = page.locator('aside details.methods:not(.commands)')
+  await text.locator('summary').click()
+  assert.match(await text.innerText(), /fastp v1\.4\.0[\s\S]*shorter than 15 bp/)
+  await toggle.uncheck()
+  await field(page, 'Min. read length', '50')
+  await page.getByLabel("Sliding-window cut from 3'").check()
+  assert.match(await text.innerText(), /shorter than 50 bp[\s\S]*3' end was|shorter than 50 bp[\s\S]*from the 3' end/)
+  await page.getByRole('button', { name: 'Code', exact: true }).click()
+  await page.screenshot({ path: join(shots, '9-settings.png') })
+  await page.getByRole('button', { name: 'Close code' }).click()
+  await field(page, 'Extra arguments', '-q 20; rm -rf x')
+  assert.match(await page.locator('small.error').first().innerText(), /allowed/)
+  await field(page, 'Extra arguments', '--length_required 3')
+  assert.match(await page.locator('aside').innerText(), /with the field "Min\. read length"/)
+  await field(page, 'Extra arguments', '')
+  await field(page, 'Min. read length', '-4')
+  assert.match(await page.locator('small.error').first().innerText(), /between/)
+  await field(page, 'Min. read length', '50')
+  await toggle.check()
+  assert.equal(await minLength.inputValue(), '15', 'defaults are shown while they apply')
+  assert.match(await text.innerText(), /shorter than 15 bp/)
+  await toggle.uncheck()
+  assert.equal(await minLength.inputValue(), '50', 'own settings come back')
+  await page.locator('[data-node="align"] header').click() // the Methods area stays open
+  assert.equal(await page.locator('aside details.methods:not(.commands) mark.blank').first().innerText(), '[reference name and version]')
+  await page.screenshot({ path: join(shots, '10-methods.png') })
+  assert.match(await text.locator('p.scope strong').innerText(), /ONLY covers[\s\S]*Modify it/)
+  await page.locator('[data-node="trim"] header').click()
+  const commands = page.locator('aside details.commands')
+  await commands.locator('summary').click()
+  assert.match(await commands.locator('pre').innerText(), /^fastp[\s\S]*--length_required 50/)
+  await page.locator('aside details.methods:not(.commands)').scrollIntoViewIfNeeded()
+  await commands.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: join(shots, '12-command.png') })
+  const [exported] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CLI' }).click()])
+  assert.match(exported.suggestedFilename(), /\.commands\.sh$/)
+  const script = readFileSync(await exported.path(), 'utf8')
+  assert.match(script, /^#!\/usr\/bin\/env bash[\s\S]*SAMPLE=sample1[\s\S]*--length_required 50[\s\S]*bwa mem[\s\S]*HaplotypeCaller/)
+  console.log('PASS settings and methods')
+  console.log('PASS command line and export')
+
+  // undo, redo and the questions before a file replaces the pipeline
+  const steps = () => page.locator('.step').count()
+  const before = await steps()
+  const undo = page.getByRole('button', { name: 'Undo' })
+  await page.locator('[data-node="report"] header').click()
+  await page.keyboard.press('Delete')
+  assert.equal(await steps(), before - 1)
+  await page.keyboard.press('Control+z')
+  assert.equal(await steps(), before, 'Ctrl+Z brings the step back')
+  await page.keyboard.press('Control+Shift+Z')
+  assert.equal(await steps(), before - 1)
+  await undo.click()
+  assert.equal(await steps(), before)
+  assert.equal(await page.getByRole('button', { name: 'Redo' }).isEnabled(), true)
+  const shared = JSON.parse(readFileSync(join(root, 'templates', 'read_qc.json'), 'utf8'))
+  shared.nodes.find((n: { id: string }) => n.id === 'trim').args = '--verbose'
+  const asked: string[] = []
+  const answer = (accept: boolean) => page.once('dialog', async (d) => { asked.push(d.message()); await (accept ? d.accept() : d.dismiss()) })
+  page.removeAllListeners('dialog')
+  const open1 = { name: 'shared.graph.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(shared)) }
+  answer(false)
+  await page.locator('input[type=file]').setInputFiles(open1)
+  await page.waitForTimeout(500)
+  assert.match(asked[0], /adds arguments[\s\S]*trim: --verbose[\s\S]*replaces the current pipeline/)
+  assert.equal(await steps(), before, 'saying no keeps the pipeline')
+  answer(true)
+  await page.locator('input[type=file]').setInputFiles(open1)
+  await page.locator('[data-node="long_qc"]').waitFor()
+  await undo.click()
+  assert.equal(await steps(), before, 'opening a file can be undone')
+  page.on('dialog', (d) => d.accept())
+  console.log('PASS undo and open')
+  await page.locator('[data-node="report"] header').click()
+  await page.keyboard.press('Delete')
+  assert.equal(await page.locator('[data-node="report"]').count(), 0, 'Delete removes the selected step')
+  await page.reload()
+  await page.locator('[data-node="call"]').waitFor()
+  assert.equal(await page.locator('.step').count(), template.nodes.length - 1, 'the pipeline survives a reload')
+  console.log('PASS preview, argument check, delete, reload')
+
+  // templates, and a graph file that is not valid
+  for (const name of ['short_reads', 'read_qc', 'assembly_qc']) {
+    await page.getByLabel('Start from a template').selectOption(name)
+    const recorded = JSON.parse(readFileSync(join(root, 'catalogue', 'tested.json'), 'utf8'))
+    const print = fingerprint(JSON.parse(readFileSync(join(root, 'templates', `${name}.json`), 'utf8')), loadCatalogue(), loadSources(), loadTestData())
+    await page.locator('.pill').getByText(print in recorded ? '✓ Tested' : 'Not tested', { exact: true }).waitFor()
+    await page.waitForTimeout(500)
+    assert.ok(await download.isEnabled(), name)
+    await page.screenshot({ path: join(shots, `3-${name}.png`) })
+  }
+  await page.locator('input[type=file]').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"version":9}') })
+  assert.match(await page.locator('.toast').innerText(), /Could not open/)
+  console.log('PASS templates and rejected file')
+
+  // floating search
+  await page.getByRole('button', { name: 'Clear' }).click()
+  const finder = page.getByRole('dialog', { name: 'Find a step' })
+  for (const [keys, typed, expected] of [['Control+f', 'markdup', 'picard_markduplicates'], ['Control+k', 'sample', 'samples']]) {
+    await page.keyboard.press(keys)
+    await finder.waitFor()
+    await page.keyboard.type(typed)
+    await page.keyboard.press('Enter')
+    await finder.waitFor({ state: 'hidden' })
+    assert.equal(await page.locator(`[data-node="${expected}"]`).count(), 1, `${keys} adds ${expected}`)
+  }
+  await page.keyboard.press('Control+f')
+  await page.keyboard.type('index')
+  const options = finder.getByRole('option')
+  assert.ok((await options.count()) >= 2)
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await options.nth(1).getAttribute('aria-selected'), 'true')
+  await page.screenshot({ path: join(shots, '5-finder.png') })
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Escape')
+  await finder.waitFor({ state: 'hidden' })
+  assert.equal(await page.locator('.step').count(), 2, 'typing and Escape in the search change nothing')
+  await page.keyboard.press('Control+f')
+  await page.keyboard.type('zzzz')
+  assert.match(await finder.innerText(), /Nothing matches/)
+  await page.mouse.click(20, 500)
+  await finder.waitFor({ state: 'hidden' })
+  console.log('PASS floating search')
+
+  // collapsible headings
+  const heading = page.getByRole('button', { name: /^.?\s*Variants/ })
+  const tool = page.locator('[data-add="nf-core/gatk4/haplotypecaller"]')
+  await heading.click()
+  assert.equal(await tool.count(), 0, 'a closed section hides its tools')
+  await page.reload()
+  await heading.waitFor()
+  assert.equal(await heading.getAttribute('aria-expanded'), 'false', 'closed sections are remembered')
+  await page.getByLabel('Filter tools').fill('haplotype')
+  assert.equal(await tool.count(), 1, 'filtering shows matches inside closed sections')
+  await page.getByLabel('Filter tools').fill('')
+  assert.equal(await tool.count(), 0)
+  await page.getByRole('button', { name: 'Collapse all' }).click()
+  assert.equal(await page.locator('nav button.item').count(), 0)
+  await page.screenshot({ path: join(shots, '6-collapsed.png') })
+  await page.getByRole('button', { name: 'Expand all' }).click()
+  assert.equal(await tool.count(), 1)
+  console.log('PASS collapsible headings')
+
+  // adjustable right panel
+  const aside = page.locator('aside')
+  const handle = page.getByRole('separator', { name: 'Panel width' })
+  const width = async () => Math.round((await aside.boundingBox())!.width)
+  assert.equal(await width(), 288)
+  const edge = (await handle.boundingBox())!
+  await page.mouse.move(edge.x + edge.width / 2, 400)
+  await page.mouse.down()
+  await page.mouse.move(edge.x - 200, 400, { steps: 5 })
+  await page.mouse.up()
+  const wide = await width()
+  assert.ok(wide > 470 && wide < 500, `dragged to ${wide}`)
+  await page.screenshot({ path: join(shots, '11-wide-panel.png') })
+  await page.reload()
+  await handle.waitFor()
+  assert.equal(await width(), wide, 'the width is remembered')
+  await handle.press('ArrowRight')
+  assert.equal(await width(), wide - 20)
+  for (let i = 0; i < 30; i++) await handle.press('ArrowRight')
+  assert.equal(await width(), 240, 'not narrower than the minimum')
+  await handle.dblclick()
+  assert.equal(await width(), 288)
+  console.log('PASS panel width')
+
+  const phone = await open(390, 800)
+  await phone.getByLabel('Start from a template').selectOption('read_qc')
+  await phone.waitForTimeout(500)
+  assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling on a phone')
+  await phone.screenshot({ path: join(shots, '4-phone.png') })
+  console.log('PASS phone width')
+
+  assert.deepEqual(errors, [])
+  console.log('PASS no console errors, no external requests')
+} finally {
+  await browser.close()
+  server.kill()
+}

@@ -1,0 +1,55 @@
+{
+  "id": "biodatum/yak/qv",
+  "label": "yak QV",
+  "category": "Assembly",
+  "summary": "Consensus quality of an assembly",
+  "process": "YAK_QV",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "assembly",
+          "accepts": [
+            "assembly",
+            "fasta"
+          ]
+        },
+        {
+          "port": "yak",
+          "accepts": [
+            "yak"
+          ]
+        }
+      ]
+    }
+  ],
+  "outputs": {
+    "qv": "table"
+  },
+  "version": "0.1",
+  "methods": "The consensus quality value (QV) of the assembly was estimated with yak v{version} from k-mers of independent short reads.",
+  "options": [
+    {
+      "key": "min_length",
+      "label": "Min. sequence length",
+      "flag": "-l",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 1000000000,
+      "help": "Shorter sequences are skipped. 0 = all.",
+      "say": "Sequences shorter than {v} bp were skipped.",
+      "quiet": 0
+    },
+    {
+      "key": "per_sequence",
+      "label": "QV per sequence",
+      "flag": "-p",
+      "type": "flag",
+      "default": false,
+      "help": "Also report each sequence.",
+      "say": "QV was also reported per sequence."
+    }
+  ],
+  "userArgs": "args"
+}

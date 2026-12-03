@@ -1,0 +1,139 @@
+{
+  "id": "biodatum/craq",
+  "label": "CRAQ",
+  "category": "Assembly",
+  "summary": "Clipping-based assembly quality",
+  "process": "CRAQ",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "assembly",
+          "accepts": [
+            "assembly",
+            "fasta"
+          ]
+        }
+      ]
+    },
+    {
+      "tuple": [
+        {
+          "port": "long_reads",
+          "accepts": [
+            "long_reads",
+            "bam"
+          ]
+        },
+        {
+          "port": "long_index",
+          "accepts": [
+            "bai"
+          ],
+          "optional": true
+        }
+      ]
+    },
+    {
+      "tuple": [
+        {
+          "port": "short_reads",
+          "accepts": [
+            "reads",
+            "bam"
+          ]
+        },
+        {
+          "port": "short_index",
+          "accepts": [
+            "bai"
+          ],
+          "optional": true
+        }
+      ]
+    }
+  ],
+  "outputs": {
+    "report": "table",
+    "regional": "table"
+  },
+  "userArgs": "args",
+  "version": "1.0.9",
+  "methods": "Assembly quality was assessed from read clipping with CRAQ v{version}, using long and short reads.",
+  "options": [
+    {
+      "key": "map",
+      "label": "Long-read preset",
+      "flag": "-x",
+      "type": "choice",
+      "default": "map-hifi",
+      "choices": [
+        "map-ont",
+        "map-hifi",
+        "map-pb"
+      ],
+      "help": "For FASTQ input. The builder uses map-ont (Nanopore).",
+      "preset": "map-ont",
+      "say": "Long reads were mapped with the {v} preset.",
+      "aliases": [
+        "--map"
+      ]
+    },
+    {
+      "key": "mapq",
+      "label": "Min. mapping quality",
+      "flag": "--mapq",
+      "type": "int",
+      "default": 20,
+      "min": 0,
+      "max": 60,
+      "help": "Reads below are ignored.",
+      "say": "The minimum read mapping quality was {v}.",
+      "aliases": [
+        "-q"
+      ]
+    },
+    {
+      "key": "short_clips",
+      "label": "Min. clipped short reads",
+      "flag": "--min_ngs_clip_num",
+      "type": "int",
+      "default": 2,
+      "min": 1,
+      "max": 1000,
+      "help": "Evidence needed for a breakpoint.",
+      "say": "At least {v} clipped short reads were required.",
+      "aliases": [
+        "-sn"
+      ]
+    },
+    {
+      "key": "long_clips",
+      "label": "Min. clipped long reads",
+      "flag": "--min_sms_clip_num",
+      "type": "int",
+      "default": 2,
+      "min": 1,
+      "max": 1000,
+      "help": "Evidence needed for a breakpoint.",
+      "say": "At least {v} clipped long reads were required.",
+      "aliases": [
+        "-ln"
+      ]
+    },
+    {
+      "key": "window",
+      "label": "Regional window (bp)",
+      "flag": "--regional_window",
+      "type": "int",
+      "default": 50000,
+      "min": 1000,
+      "max": 100000000,
+      "help": "Window of the regional scores.",
+      "say": "Regional quality was computed in {v} bp windows.",
+      "aliases": [
+        "-rw"
+      ]
+    }
+  ]
+}

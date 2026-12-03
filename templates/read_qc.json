@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "name": "read-qc",
+  "description": "Quality control and filtering of short and long reads, summarised with MultiQC. A sample may have short reads, long reads or both.",
+  "nodes": [
+    {
+      "id": "samples",
+      "type": "samples",
+      "columns": [
+        "reads",
+        "long_reads"
+      ]
+    },
+    {
+      "id": "short_qc",
+      "type": "module",
+      "module": "nf-core/fastqc"
+    },
+    {
+      "id": "trim",
+      "type": "module",
+      "module": "nf-core/fastp"
+    },
+    {
+      "id": "trimmed_qc",
+      "type": "module",
+      "module": "nf-core/fastqc"
+    },
+    {
+      "id": "long_qc",
+      "type": "module",
+      "module": "nf-core/nanoplot"
+    },
+    {
+      "id": "long_filter",
+      "type": "module",
+      "module": "nf-core/chopper"
+    },
+    {
+      "id": "filtered_qc",
+      "type": "module",
+      "module": "nf-core/nanoplot"
+    },
+    {
+      "id": "report",
+      "type": "module",
+      "module": "nf-core/multiqc"
+    }
+  ],
+  "edges": [
+    {
+      "from": "samples.reads",
+      "to": "short_qc.reads"
+    },
+    {
+      "from": "samples.reads",
+      "to": "trim.reads"
+    },
+    {
+      "from": "trim.reads",
+      "to": "trimmed_qc.reads"
+    },
+    {
+      "from": "samples.long_reads",
+      "to": "long_qc.reads"
+    },
+    {
+      "from": "samples.long_reads",
+      "to": "long_filter.reads"
+    },
+    {
+      "from": "long_filter.fastq",
+      "to": "filtered_qc.reads"
+    },
+    {
+      "from": "short_qc.zip",
+      "to": "report.reports"
+    },
+    {
+      "from": "trim.json",
+      "to": "report.reports"
+    },
+    {
+      "from": "trimmed_qc.zip",
+      "to": "report.reports"
+    },
+    {
+      "from": "long_qc.txt",
+      "to": "report.reports"
+    },
+    {
+      "from": "filtered_qc.txt",
+      "to": "report.reports"
+    }
+  ]
+}

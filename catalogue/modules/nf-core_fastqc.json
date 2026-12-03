@@ -1,0 +1,49 @@
+{
+  "id": "nf-core/fastqc",
+  "label": "FastQC",
+  "category": "Quality control",
+  "summary": "Read quality report",
+  "process": "FASTQC",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "reads",
+          "accepts": [
+            "reads",
+            "long_reads"
+          ]
+        }
+      ]
+    }
+  ],
+  "outputs": {
+    "zip": "report"
+  },
+  "version": "0.13.0",
+  "methods": "Read quality was assessed with FastQC v{version}.",
+  "options": [
+    {
+      "key": "nogroup",
+      "label": "Report every base position",
+      "flag": "--nogroup",
+      "type": "flag",
+      "default": false,
+      "help": "No grouping of positions. For short reads only.",
+      "say": "Positions were reported individually, without grouping."
+    },
+    {
+      "key": "min_length",
+      "label": "Ignore reads shorter than",
+      "flag": "--min_length",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 100000,
+      "help": "0 = use all reads.",
+      "say": "Reads shorter than {v} bp were ignored.",
+      "quiet": 0
+    }
+  ],
+  "userArgs": "args"
+}

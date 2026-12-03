@@ -1,0 +1,91 @@
+{
+  "id": "nf-core/nanoplot",
+  "label": "NanoPlot",
+  "category": "Quality control",
+  "summary": "Long-read quality report",
+  "process": "NANOPLOT",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "reads",
+          "accepts": [
+            "long_reads"
+          ]
+        }
+      ]
+    }
+  ],
+  "outputs": {
+    "txt": "report"
+  },
+  "userArgs": "args",
+  "config": {
+    "args": "{ \"--prefix ${meta.id}-{node}_ {userArgs}\" }"
+  },
+  "version": "1.48.0",
+  "methods": "Long-read length and quality statistics and plots were produced with NanoPlot v{version}.",
+  "options": [
+    {
+      "key": "n50",
+      "label": "Show N50 in histogram",
+      "flag": "--N50",
+      "type": "flag",
+      "default": false,
+      "help": "Mark the N50 in the read length histogram."
+    },
+    {
+      "key": "loglength",
+      "label": "Log-scaled lengths",
+      "flag": "--loglength",
+      "type": "flag",
+      "default": false,
+      "help": "Add plots with a logarithmic length axis."
+    },
+    {
+      "key": "min_length",
+      "label": "Hide reads shorter than",
+      "flag": "--minlength",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 10000000,
+      "help": "0 = show all.",
+      "say": "Reads shorter than {v} bp were excluded from the report.",
+      "quiet": 0
+    },
+    {
+      "key": "max_length",
+      "label": "Hide reads longer than",
+      "flag": "--maxlength",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 100000000,
+      "help": "0 = show all.",
+      "say": "Reads longer than {v} bp were excluded from the report.",
+      "quiet": 0
+    },
+    {
+      "key": "min_quality",
+      "label": "Drop reads below mean quality",
+      "flag": "--minqual",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 60,
+      "help": "0 = keep all.",
+      "say": "Reads with a mean quality below {v} were excluded from the report.",
+      "quiet": 0
+    },
+    {
+      "key": "drop_outliers",
+      "label": "Drop extreme lengths",
+      "flag": "--drop_outliers",
+      "type": "flag",
+      "default": false,
+      "help": "Remove outlier reads with extreme length.",
+      "say": "Length outliers were excluded."
+    }
+  ]
+}

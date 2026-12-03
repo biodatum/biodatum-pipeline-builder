@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Biodatum pipeline graph",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "name", "nodes", "edges"],
+  "properties": {
+    "version": { "const": 1 },
+    "name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,60}$" },
+    "description": { "type": "string" },
+    "layout": {
+      "type": "object",
+      "additionalProperties": { "type": "object", "required": ["x", "y"], "properties": { "x": { "type": "number" }, "y": { "type": "number" } } }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object", "additionalProperties": false, "required": ["id", "type", "columns"],
+            "properties": { "id": { "$ref": "#/$defs/id" }, "type": { "const": "samples" },
+              "columns": { "type": "array", "minItems": 1, "items": { "enum": ["reads", "long_reads", "assembly"] } } }
+          },
+          {
+            "type": "object", "additionalProperties": false, "required": ["id", "type", "dataType", "param"],
+            "properties": { "id": { "$ref": "#/$defs/id" }, "type": { "const": "reference" },
+              "dataType": { "$ref": "#/$defs/id" }, "param": { "$ref": "#/$defs/id" } }
+          },
+          {
+            "type": "object", "additionalProperties": false, "required": ["id", "type", "module"],
+            "properties": { "id": { "$ref": "#/$defs/id" }, "type": { "const": "module" }, "module": { "type": "string" },
+              "args": { "type": "string", "pattern": "^[A-Za-z0-9 _.,:=+/%-]*$" },
+              "options": { "type": "object", "additionalProperties": { "type": ["number", "boolean", "string"] } },
+              "useDefaults": { "type": "boolean" } }
+          }
+        ]
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["from", "to"],
+        "properties": { "from": { "type": "string" }, "to": { "type": "string" } }
+      }
+    }
+  },
+  "$defs": { "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,30}$" } }
+}

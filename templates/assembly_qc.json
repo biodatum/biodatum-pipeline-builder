@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "name": "assembly-qc",
+  "description": "Assembly quality: k-mer consensus quality (yak), long-read evaluation (Inspector) and clipping-based errors (CRAQ).",
+  "nodes": [
+    {
+      "id": "samples",
+      "type": "samples",
+      "columns": [
+        "reads",
+        "long_reads",
+        "assembly"
+      ]
+    },
+    {
+      "id": "kmers",
+      "type": "module",
+      "module": "nf-core/yak/count",
+      "options": { "bloom_bits": 37 }
+    },
+    {
+      "id": "qv",
+      "type": "module",
+      "module": "biodatum/yak/qv"
+    },
+    {
+      "id": "inspect",
+      "type": "module",
+      "module": "biodatum/inspector"
+    },
+    {
+      "id": "craq",
+      "type": "module",
+      "module": "biodatum/craq"
+    }
+  ],
+  "edges": [
+    {
+      "from": "samples.reads",
+      "to": "kmers.reads"
+    },
+    {
+      "from": "samples.assembly",
+      "to": "qv.assembly"
+    },
+    {
+      "from": "kmers.yak",
+      "to": "qv.yak"
+    },
+    {
+      "from": "samples.assembly",
+      "to": "inspect.assembly"
+    },
+    {
+      "from": "samples.long_reads",
+      "to": "inspect.reads"
+    },
+    {
+      "from": "samples.assembly",
+      "to": "craq.assembly"
+    },
+    {
+      "from": "samples.long_reads",
+      "to": "craq.long_reads"
+    },
+    {
+      "from": "samples.reads",
+      "to": "craq.short_reads"
+    }
+  ]
+}

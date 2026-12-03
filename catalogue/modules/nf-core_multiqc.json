@@ -1,0 +1,63 @@
+{
+  "id": "nf-core/multiqc",
+  "label": "MultiQC",
+  "category": "Quality control",
+  "summary": "Combine reports into one page",
+  "process": "MULTIQC",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "reports",
+          "accepts": [
+            "report"
+          ],
+          "collect": true
+        },
+        {
+          "port": "config",
+          "accepts": [],
+          "optional": true
+        },
+        {
+          "port": "logo",
+          "accepts": [],
+          "optional": true
+        },
+        {
+          "port": "replace_names",
+          "accepts": [],
+          "optional": true
+        },
+        {
+          "port": "sample_names",
+          "accepts": [],
+          "optional": true
+        }
+      ]
+    }
+  ],
+  "outputs": {
+    "report": "html"
+  },
+  "config": {
+    "args": "'--cl-config \\'fn_clean_exts: [\".gz\", \".fastq\", \".fq\", \"_fastqc\", \".fastp.json\", \".md.metrics\", \".metrics.txt\", \".mosdepth\", \"_NanoStats\"]\\' --cl-config \\'fn_clean_trim: []\\' {userArgs}'"
+  },
+  "version": "1.35",
+  "methods": "Reports were combined with MultiQC v{version}.",
+  "options": [
+    {
+      "key": "flat",
+      "label": "Static plots only",
+      "flag": "--flat",
+      "type": "flag",
+      "default": false,
+      "help": "Plots as images.",
+      "say": "Plots were rendered as static images.",
+      "aliases": [
+        "-fp"
+      ]
+    }
+  ],
+  "userArgs": "args"
+}

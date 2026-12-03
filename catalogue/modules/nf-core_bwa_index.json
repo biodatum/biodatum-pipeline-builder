@@ -1,0 +1,28 @@
+{
+  "id": "nf-core/bwa/index",
+  "label": "BWA index",
+  "category": "Reference",
+  "summary": "Index a genome for BWA",
+  "process": "BWA_INDEX",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "fasta",
+          "accepts": [
+            "fasta",
+            "assembly"
+          ]
+        }
+      ]
+    },
+    {
+      "value": "bwa"
+    }
+  ],
+  "outputs": {
+    "index": "bwa_index"
+  },
+  "version": "0.7.19",
+  "methods": "The reference genome [reference name and version] was indexed with BWA v{version}."
+}

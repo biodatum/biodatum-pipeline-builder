@@ -1,0 +1,207 @@
+{
+  "id": "nf-core/gatk4/haplotypecaller",
+  "label": "HaplotypeCaller",
+  "category": "Variants",
+  "summary": "Call SNVs and indels (GATK)",
+  "process": "GATK4_HAPLOTYPECALLER",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "bam",
+          "accepts": [
+            "bam"
+          ]
+        },
+        {
+          "port": "bai",
+          "accepts": [
+            "bai"
+          ]
+        },
+        {
+          "port": "intervals",
+          "accepts": [
+            "bed"
+          ],
+          "optional": true
+        },
+        {
+          "port": "dragstr_model",
+          "accepts": [
+            "dragstr"
+          ],
+          "optional": true
+        }
+      ]
+    },
+    {
+      "tuple": [
+        {
+          "port": "fasta",
+          "accepts": [
+            "fasta"
+          ]
+        }
+      ]
+    },
+    {
+      "tuple": [
+        {
+          "port": "fai",
+          "accepts": [
+            "fai"
+          ]
+        }
+      ]
+    },
+    {
+      "tuple": [
+        {
+          "port": "dict",
+          "accepts": [
+            "dict"
+          ]
+        }
+      ]
+    },
+    {
+      "tuple": [
+        {
+          "port": "dbsnp",
+          "accepts": [
+            "vcf"
+          ],
+          "optional": true
+        }
+      ]
+    },
+    {
+      "tuple": [
+        {
+          "port": "dbsnp_tbi",
+          "accepts": [
+            "tbi"
+          ],
+          "optional": true
+        }
+      ]
+    }
+  ],
+  "outputs": {
+    "vcf": "vcf",
+    "tbi": "tbi"
+  },
+  "userArgs": "args",
+  "version": "4.7.0.0",
+  "methods": "SNVs and indels were called with GATK HaplotypeCaller v{version} (gatk4-lite) against [reference name and version].",
+  "options": [
+    {
+      "key": "emit_confidence",
+      "label": "Output mode",
+      "flag": "--emit-ref-confidence",
+      "type": "choice",
+      "default": "NONE",
+      "choices": [
+        "NONE",
+        "GVCF",
+        "BP_RESOLUTION"
+      ],
+      "help": "NONE writes a VCF; GVCF is for joint genotyping.",
+      "says": {
+        "NONE": "Variants were written as a VCF.",
+        "GVCF": "Calls were written as a GVCF.",
+        "BP_RESOLUTION": "Reference confidence was reported for every position."
+      },
+      "aliases": [
+        "-ERC"
+      ]
+    },
+    {
+      "key": "ploidy",
+      "label": "Ploidy",
+      "flag": "--sample-ploidy",
+      "type": "int",
+      "default": 2,
+      "min": 1,
+      "max": 100,
+      "help": "Applies to all regions, including sex chromosomes.",
+      "say": "A ploidy of {v} was assumed.",
+      "aliases": [
+        "-ploidy"
+      ]
+    },
+    {
+      "key": "call_confidence",
+      "label": "Min. calling confidence",
+      "flag": "--standard-min-confidence-threshold-for-calling",
+      "type": "number",
+      "default": 30,
+      "min": 0,
+      "max": 10000,
+      "help": "Phred-scaled.",
+      "say": "The minimum calling confidence was {v}.",
+      "onlyWhen": {
+        "emit_confidence": "NONE"
+      },
+      "aliases": [
+        "-stand-call-conf"
+      ]
+    },
+    {
+      "key": "min_base_quality",
+      "label": "Min. base quality",
+      "flag": "--min-base-quality-score",
+      "type": "int",
+      "default": 10,
+      "min": 0,
+      "max": 60,
+      "help": "Bases below are not used.",
+      "say": "Bases with quality below {v} were not used.",
+      "aliases": [
+        "-mbq"
+      ]
+    },
+    {
+      "key": "min_mapping_quality",
+      "label": "Min. mapping quality",
+      "flag": "--minimum-mapping-quality",
+      "type": "int",
+      "default": 20,
+      "min": 0,
+      "max": 60,
+      "help": "Reads below are not used.",
+      "say": "Reads with mapping quality below {v} were not used."
+    },
+    {
+      "key": "pcr_indel_model",
+      "label": "PCR indel model",
+      "flag": "--pcr-indel-model",
+      "type": "choice",
+      "default": "CONSERVATIVE",
+      "choices": [
+        "NONE",
+        "HOSTILE",
+        "AGGRESSIVE",
+        "CONSERVATIVE"
+      ],
+      "help": "Use NONE for PCR-free libraries.",
+      "say": "The PCR indel error model was {v}."
+    },
+    {
+      "key": "no_soft_clips",
+      "label": "Ignore soft-clipped bases",
+      "flag": "--dont-use-soft-clipped-bases",
+      "type": "flag",
+      "default": false,
+      "help": "Often used for RNA-seq.",
+      "say": "Soft-clipped bases were not used.",
+      "value": "true"
+    }
+  ],
+  "inputSays": {
+    "intervals": "Calling was restricted to the intervals in [interval file].",
+    "dbsnp": "Variant identifiers were taken from [dbSNP version].",
+    "dragstr_model": "A DRAGstr model [model file] was applied."
+  }
+}

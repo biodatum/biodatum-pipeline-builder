@@ -1,0 +1,50 @@
+{
+  "id": "nf-core/yak/count",
+  "label": "yak count",
+  "category": "Assembly",
+  "summary": "k-mer database from short reads",
+  "process": "YAK_COUNT",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "reads",
+          "accepts": [
+            "reads"
+          ]
+        }
+      ]
+    }
+  ],
+  "outputs": {
+    "yak": "yak"
+  },
+  "userArgs": "args",
+  "version": "0.1",
+  "methods": "k-mers of the short reads [sequencing platform and coverage] were counted with yak v{version}.",
+  "options": [
+    {
+      "key": "kmer",
+      "label": "k-mer size",
+      "flag": "-k",
+      "type": "int",
+      "default": 31,
+      "min": 1,
+      "max": 63,
+      "help": "Must suit the later QV step.",
+      "say": "The k-mer size was {v}."
+    },
+    {
+      "key": "bloom_bits",
+      "label": "Bloom filter bits",
+      "flag": "-b",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 40,
+      "help": "2^bits; 0 = off. yak recommends 37 for human data (needs much memory).",
+      "say": "A Bloom filter of 2^{v} bits removed singleton k-mers.",
+      "quiet": 0
+    }
+  ]
+}

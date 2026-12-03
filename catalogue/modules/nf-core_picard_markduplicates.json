@@ -1,0 +1,80 @@
+{
+  "id": "nf-core/picard/markduplicates",
+  "label": "MarkDuplicates",
+  "category": "Alignment",
+  "summary": "Mark duplicate reads (Picard)",
+  "process": "PICARD_MARKDUPLICATES",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "bam",
+          "accepts": [
+            "bam"
+          ]
+        }
+      ]
+    },
+    {
+      "tuple": [
+        {
+          "port": "fasta",
+          "accepts": [
+            "fasta"
+          ],
+          "optional": true
+        },
+        {
+          "port": "fai",
+          "accepts": [
+            "fai"
+          ],
+          "optional": true
+        }
+      ]
+    }
+  ],
+  "outputs": {
+    "bam": "bam",
+    "metrics": "report"
+  },
+  "config": {
+    "prefix": "{ \"${meta.id}.md\" }"
+  },
+  "version": "3.5.0",
+  "methods": "Duplicate reads were identified with Picard MarkDuplicates v{version}.",
+  "options": [
+    {
+      "key": "optical_distance",
+      "label": "Optical duplicate distance",
+      "flag": "--OPTICAL_DUPLICATE_PIXEL_DISTANCE",
+      "type": "int",
+      "default": 100,
+      "min": 0,
+      "max": 100000,
+      "help": "Use 2500 for patterned flowcells (e.g. NovaSeq).",
+      "say": "The optical duplicate pixel distance was {v}."
+    },
+    {
+      "key": "remove",
+      "label": "Remove duplicates",
+      "flag": "--REMOVE_DUPLICATES",
+      "type": "flag",
+      "default": false,
+      "help": "By default duplicates are only marked.",
+      "say": "Duplicates were removed from the output.",
+      "value": "true"
+    },
+    {
+      "key": "remove_optical",
+      "label": "Remove only optical duplicates",
+      "flag": "--REMOVE_SEQUENCING_DUPLICATES",
+      "type": "flag",
+      "default": false,
+      "help": "Ignored if all duplicates are removed.",
+      "say": "Sequencing (optical) duplicates were removed.",
+      "value": "true"
+    }
+  ],
+  "userArgs": "args"
+}

@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react'
+import { inOrder } from '../generator/commands.ts'
+import type { Column, Graph, GraphNode } from '../generator/types.ts'
+import { CommandLine } from './CommandLine.tsx'
+import { catalogue } from './data.ts'
+import { Methods } from './Methods.tsx'
+import * as model from './model.ts'
+import { Settings } from './Settings.tsx'
+
+/** Text field that commits on Enter or when it loses focus. */
+export function Field({ label, value, onCommit, hint }: { label: string; value: string; onCommit: (v: string) => string | null | void; hint?: string }) {
+  const [draft, setDraft] = useState(value)
+  const [error, setError] = useState('')
+  useEffect(() => { setDraft(value); setError('') }, [value])
+  const commit = () => { if (draft !== value) setError(onCommit(draft) || '') }
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input value={draft} aria-label={label} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} />
+      {error ? <small className="error">{error}</small> : hint && <small>{hint}</small>}
+    </label>
+  )
+}
+
+interface Props {
+  graph: Graph
+  node: GraphNode | undefined
+  onChange: (graph: Graph) => void
+  onSelect: (id: string | null) => void
+}
+
+export function Panel({ graph, node, onChange, onSelect }: Props) {
+  if (!node) {
+    return (
+      <section>
+        <h2>Pipeline</h2>
+        <Field label="Name" value={graph.name} onCommit={(name) => onChange({ ...graph, name })} hint="Letters, digits, - and _" />
+        <Field label="Description" value={graph.description ?? ''} onCommit={(description) => onChange({ ...graph, description })} />
+        <p className="muted">Select a step to change it. Click a dot, then another, to connect them, or drag between them. Press Delete to remove a selected step or connection.</p>
+        <Methods graph={graph} nodes={inOrder(graph).filter((n) => n.type === 'module')} />
+        <CommandLine graph={graph} />
+      </section>
+    )
+  }
+  const update = (next: GraphNode) => onChange(model.updateNode(graph, catalogue, next))
+  const spec = node.type === 'module' ? catalogue[node.module] : undefined
+  return (
+    <section>
+      <h2>{spec?.label ?? (node.type === 'samples' ? 'Samplesheet' : 'Reference file')}</h2>
+      <Field
+        label="Step name"
+        value={node.id}
+        hint="Used for output folder names"
+        onCommit={(to) => {
+          const result = model.renameNode(graph, node.id, to)
+          if (typeof result === 'string') return result
+          onChange(result)
+          onSelect(to)
+        }}
+      />
+      {spec && <p className="muted">{spec.summary}. <code>{spec.id}</code></p>}
+      {spec && node.type === 'module' && (
+        <>
+          <Settings key={node.id} spec={spec} node={node} onChange={update} />
+          <Methods graph={graph} nodes={[node]} />
+          <CommandLine graph={graph} node={node.id} />
+        </>
+      )}
+      {node.type === 'samples' && (
+        <fieldset>
+          <legend>Columns in the samplesheet</legend>
+          {model.COLUMNS.map((column) => (
+            <label key={column} className="check">
+              <input
+                type="checkbox"
+                checked={node.columns.includes(column)}
+                onChange={(e) => {
+                  const columns = model.COLUMNS.filter((c: Column) => (c === column ? e.target.checked : node.columns.includes(c)))
+                  if (columns.length) update({ ...node, columns })
+                }}
+              />
+              {column}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {node.type === 'reference' && (
+        <>
+          <label className="field">
+            <span>File type</span>
+            <select value={node.dataType} aria-label="File type" onChange={(e) => update({ ...node, dataType: e.target.value })}>
+              {model.referenceTypes(catalogue).map((t) => <option key={t}>{t}</option>)}
+            </select>
+          </label>
+          <Field label="Parameter name" value={node.param} hint="Given on the command line as --name <file>" onCommit={(param) => update({ ...node, param })} />
+        </>
+      )}
+      <button type="button" className="danger" onClick={() => { onChange(model.removeNode(graph, node.id)); onSelect(null) }}>Remove step</button>
+    </section>
+  )
+}

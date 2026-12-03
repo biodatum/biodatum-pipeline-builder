@@ -1,0 +1,226 @@
+// Graph editing operations without any UI. All functions return a new graph.
+import type { Catalogue, Column, Graph, GraphNode, OptionValue } from '../generator/types.ts'
+import { outputType, slotsOf } from '../generator/validate.ts'
+
+export const COLUMNS: Column[] = ['reads', 'long_reads', 'assembly']
+export const NODE_WIDTH = 230
+
+export const emptyGraph = (): Graph => ({ version: 1, name: 'my-pipeline', description: '', nodes: [], edges: [], layout: {} })
+
+export interface Port { name: string; types: string[]; optional?: boolean; collect?: boolean }
+
+export function ports(node: GraphNode, catalogue: Catalogue): { inputs: Port[]; outputs: Port[] } {
+  if (node.type === 'samples') return { inputs: [], outputs: node.columns.map((c) => ({ name: c, types: [c] })) }
+  if (node.type === 'reference') return { inputs: [], outputs: [{ name: 'file', types: [node.dataType] }] }
+  return {
+    inputs: slotsOf(catalogue, node.module).filter((s) => s.accepts.length).map((s) => ({ name: s.port, types: s.accepts, optional: s.optional, collect: s.collect })),
+    outputs: Object.entries(catalogue[node.module].outputs).map(([name, type]) => ({ name, types: [type] })),
+  }
+}
+
+/** Data types a reference file can have: everything a module accepts, except reports. */
+export function referenceTypes(catalogue: Catalogue): string[] {
+  const types = Object.keys(catalogue).flatMap((id) => slotsOf(catalogue, id).flatMap((s) => s.accepts))
+  return [...new Set(types)].filter((t) => !['report', 'reads', 'long_reads'].includes(t)).sort()
+}
+
+function freeName(taken: string[], base: string): string {
+  const stem = base.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^[^a-z]+/, '').slice(0, 27) || 'step'
+  if (!taken.includes(stem)) return stem
+  let i = 2
+  while (taken.includes(`${stem}_${i}`)) i++
+  return `${stem}_${i}`
+}
+
+const ids = (g: Graph) => g.nodes.map((n) => n.id)
+const params = (g: Graph) => g.nodes.flatMap((n) => (n.type === 'reference' ? [n.param] : []))
+
+function add(graph: Graph, node: GraphNode, at?: { x: number; y: number }): Graph {
+  const position = at ?? { x: 40 + (graph.nodes.length % 4) * (NODE_WIDTH + 60), y: 40 + Math.floor(graph.nodes.length / 4) * 210 }
+  return { ...graph, nodes: [...graph.nodes, node], layout: { ...graph.layout, [node.id]: position } }
+}
+
+export function addModule(graph: Graph, module: string, at?: { x: number; y: number }): Graph {
+  const parts = module.split('/').slice(1)
+  return add(graph, { id: freeName(ids(graph), parts.join('_')), type: 'module', module }, at)
+}
+
+export function addSamples(graph: Graph, at?: { x: number; y: number }): Graph {
+  if (graph.nodes.some((n) => n.type === 'samples')) return graph
+  return add(graph, { id: freeName(ids(graph), 'samples'), type: 'samples', columns: ['reads'] }, at)
+}
+
+export function addReference(graph: Graph, dataType = 'fasta', at?: { x: number; y: number }): Graph {
+  const param = freeName([...params(graph), 'input', 'outdir'], dataType)
+  return add(graph, { id: freeName(ids(graph), `${dataType}_file`), type: 'reference', dataType, param }, at)
+}
+
+const end = (ref: string) => ref.slice(0, ref.indexOf('.'))
+
+export function removeNode(graph: Graph, id: string): Graph {
+  const layout = { ...graph.layout }
+  delete layout[id]
+  return { ...graph, nodes: graph.nodes.filter((n) => n.id !== id), edges: graph.edges.filter((e) => end(e.from) !== id && end(e.to) !== id), layout }
+}
+
+export function updateNode(graph: Graph, catalogue: Catalogue, node: GraphNode): Graph {
+  const next = { ...graph, nodes: graph.nodes.map((n) => (n.id === node.id ? node : n)) }
+  // drop connections that no longer fit, e.g. after removing a samplesheet column or changing a file type
+  next.edges = next.edges.filter((e) => {
+    if (end(e.from) !== node.id) return true
+    const type = outputType(catalogue, node, e.from.slice(e.from.indexOf('.') + 1))
+    const target = next.nodes.find((n) => n.id === end(e.to))!
+    const port = ports(target, catalogue).inputs.find((p) => e.to === `${target.id}.${p.name}`)
+    return !!type && !!port?.types.includes(type)
+  })
+  return next
+}
+
+/** Returns an error message, or the renamed graph. */
+export function renameNode(graph: Graph, from: string, to: string): Graph | string {
+  if (from === to) return graph
+  if (!/^[a-z][a-z0-9_]{0,30}$/.test(to)) return 'Use lower-case letters, digits and "_", starting with a letter.'
+  if (ids(graph).includes(to)) return 'This name is already used.'
+  const rename = (ref: string) => (end(ref) === from ? to + ref.slice(from.length) : ref)
+  const layout = { ...graph.layout, [to]: graph.layout?.[from] ?? { x: 0, y: 0 } }
+  delete layout[from]
+  return {
+    ...graph,
+    nodes: graph.nodes.map((n) => (n.id === from ? { ...n, id: to } : n)),
+    edges: graph.edges.map((e) => ({ from: rename(e.from), to: rename(e.to) })),
+    layout,
+  }
+}
+
+function reaches(graph: Graph, start: string, goal: string): boolean {
+  const seen = new Set<string>()
+  const stack = [start]
+  while (stack.length) {
+    const id = stack.pop()!
+    if (id === goal) return true
+    if (seen.has(id)) continue
+    seen.add(id)
+    for (const e of graph.edges) if (end(e.from) === id) stack.push(end(e.to))
+  }
+  return false
+}
+
+/** Why "<node>.<output>" cannot be connected to "<node>.<port>", or null if it can. */
+export function connectionError(graph: Graph, catalogue: Catalogue, from: string, to: string): string | null {
+  const source = graph.nodes.find((n) => n.id === end(from))
+  const target = graph.nodes.find((n) => n.id === end(to))
+  if (!source || !target) return 'unknown node'
+  const type = outputType(catalogue, source, from.slice(from.indexOf('.') + 1))
+  const port = ports(target, catalogue).inputs.find((p) => to === `${target.id}.${p.name}`)
+  if (!type || !port) return 'unknown port'
+  if (!port.types.includes(type)) return `${type} cannot go into ${port.name}, which takes ${port.types.join(' or ')}`
+  if (graph.edges.some((e) => e.from === from && e.to === to)) return 'already connected'
+  if (!port.collect && graph.edges.some((e) => e.to === to)) return `${port.name} already has a connection`
+  if (reaches(graph, target.id, source.id)) return 'this would create a loop'
+  return null
+}
+
+export const connect = (graph: Graph, catalogue: Catalogue, from: string, to: string): Graph =>
+  connectionError(graph, catalogue, from, to) ? graph : { ...graph, edges: [...graph.edges, { from, to }] }
+
+export const disconnect = (graph: Graph, from: string, to: string): Graph =>
+  ({ ...graph, edges: graph.edges.filter((e) => e.from !== from || e.to !== to) })
+
+/** Approximate height of a node on the canvas. */
+function height(node: GraphNode, catalogue: Catalogue): number {
+  const { inputs, outputs } = ports(node, catalogue)
+  return 62 + (inputs.length + outputs.length) * 22
+}
+
+/** The first place at or below (then right of) "near" where a node of the given height covers no other node. */
+export function freePlace(graph: Graph, catalogue: Catalogue, near: { x: number; y: number }, needed: number): { x: number; y: number } {
+  const covers = (x: number, y: number) =>
+    graph.nodes.some((n) => {
+      const p = graph.layout?.[n.id]
+      return !!p && x < p.x + NODE_WIDTH + 20 && x + NODE_WIDTH + 20 > p.x && y < p.y + height(n, catalogue) + 20 && y + needed + 20 > p.y
+    })
+  for (let column = 0; ; column++) {
+    const x = near.x + column * (NODE_WIDTH + 40)
+    for (let y = near.y; y <= near.y + 360; y += 20) if (!covers(x, y)) return { x, y }
+  }
+}
+
+/** Columns by distance from the inputs. */
+export function arrange(graph: Graph, catalogue: Catalogue): Graph {
+  const depth = new Map<string, number>()
+  const depthOf = (id: string, trail = new Set<string>()): number => {
+    if (depth.has(id)) return depth.get(id)!
+    if (trail.has(id)) return 0
+    trail.add(id)
+    const before = graph.edges.filter((e) => end(e.to) === id).map((e) => depthOf(end(e.from), trail) + 1)
+    const d = Math.max(0, ...before)
+    depth.set(id, d)
+    return d
+  }
+  const bottom: number[] = []
+  const layout: Graph['layout'] = {}
+  for (const node of graph.nodes) {
+    const column = depthOf(node.id)
+    const { inputs, outputs } = ports(node, catalogue)
+    layout[node.id] = { x: 40 + column * (NODE_WIDTH + 90), y: bottom[column] ?? 40 }
+    bottom[column] = layout[node.id].y + 80 + (inputs.length + outputs.length) * 24
+  }
+  return { ...graph, layout }
+}
+
+/** Check a graph read from a file or browser storage before the editor uses it. Throws on anything unexpected. */
+export function parseGraph(data: unknown, catalogue: Catalogue): Graph {
+  const fail = (why: string): never => { throw new Error(`not a pipeline graph: ${why}`) }
+  const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+  const text = (v: unknown, what: string): string => (typeof v === 'string' ? v : fail(`${what} must be text`))
+  if (!isObject(data) || data.version !== 1) return fail('unsupported version')
+  if (!Array.isArray(data.nodes) || !Array.isArray(data.edges)) return fail('nodes and edges are required')
+  const seen = new Set<string>()
+  const nodes: GraphNode[] = data.nodes.map((n: unknown) => {
+    if (!isObject(n)) return fail('bad node')
+    const id = text(n.id, 'node id')
+    if (!/^[a-z][a-z0-9_]{0,30}$/.test(id) || seen.has(id)) fail(`bad or repeated node id "${id}"`)
+    seen.add(id)
+    if (n.type === 'samples') {
+      if (!Array.isArray(n.columns) || n.columns.some((c) => !COLUMNS.includes(c as Column))) fail('bad columns')
+      return { id, type: 'samples', columns: n.columns as Column[] }
+    }
+    if (n.type === 'reference') return { id, type: 'reference', dataType: text(n.dataType, 'data type'), param: text(n.param, 'parameter') }
+    if (n.type !== 'module') return fail('unknown node type')
+    const module = text(n.module, 'module')
+    if (!Object.hasOwn(catalogue, module)) fail(`unknown module "${module}"`)
+    const { options, useDefaults } = n
+    if (options !== undefined && (!isObject(options) || Object.values(options).some((v) => !['number', 'boolean', 'string'].includes(typeof v)))) fail('bad settings')
+    if (useDefaults !== undefined && typeof useDefaults !== 'boolean') fail('bad settings')
+    return {
+      id,
+      type: 'module',
+      module,
+      ...(n.args === undefined ? {} : { args: text(n.args, 'arguments') }),
+      ...(options === undefined ? {} : { options: options as Record<string, OptionValue> }),
+      ...(useDefaults === undefined ? {} : { useDefaults: useDefaults as boolean }),
+    }
+  })
+  let graph: Graph = {
+    version: 1,
+    name: text(data.name, 'name'),
+    description: typeof data.description === 'string' ? data.description : '',
+    nodes,
+    edges: [],
+    layout: {},
+  }
+  for (const e of data.edges as unknown[]) {
+    if (!isObject(e)) fail('bad edge')
+    const { from, to } = e as Record<string, unknown>
+    const error = connectionError(graph, catalogue, text(from, 'edge'), text(to, 'edge'))
+    if (error) fail(`${from} to ${to}: ${error}`)
+    graph = connect(graph, catalogue, from as string, to as string)
+  }
+  const saved = isObject(data.layout) ? data.layout : {}
+  const arranged = arrange(graph, catalogue).layout!
+  for (const node of nodes) {
+    const at = saved[node.id]
+    graph.layout![node.id] = isObject(at) && Number.isFinite(at.x) && Number.isFinite(at.y) ? { x: at.x as number, y: at.y as number } : arranged[node.id]
+  }
+  return graph
+}

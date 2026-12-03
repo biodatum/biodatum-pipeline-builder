@@ -1,0 +1,35 @@
+{
+  "id": "nf-core/samtools/faidx",
+  "label": "samtools faidx",
+  "category": "Reference",
+  "summary": "FASTA index",
+  "process": "SAMTOOLS_FAIDX",
+  "args": [
+    {
+      "tuple": [
+        {
+          "port": "fasta",
+          "accepts": [
+            "fasta",
+            "assembly"
+          ]
+        },
+        {
+          "port": "fai",
+          "accepts": [
+            "fai"
+          ],
+          "optional": true
+        }
+      ]
+    },
+    {
+      "value": false
+    }
+  ],
+  "outputs": {
+    "fai": "fai"
+  },
+  "version": "1.25",
+  "methods": "The FASTA index was created with samtools faidx v{version}."
+}
