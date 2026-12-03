@@ -19,8 +19,10 @@ button.danger { color: var(--danger); margin-top: 0.75rem; }
 
 .app { display: grid; grid-template: "bar bar bar" auto "nav main side" 1fr / 15rem minmax(0, 1fr) min(var(--side, 18rem), 60vw); height: 100dvh; }
 .bar { grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); background: var(--card); }
-.brand { margin-right: auto; font-family: "Plus Jakarta Sans Variable", sans-serif; font-weight: 700; color: var(--ink); text-decoration: none; font-size: 1.05rem; }
-.brand span { margin-left: 0.5rem; font-weight: 500; color: var(--accent); }
+.brand { margin-right: auto; display: grid; justify-items: end; gap: 0.1rem; }
+.brand a { font-family: "Plus Jakarta Sans Variable", sans-serif; font-weight: 700; color: var(--ink); text-decoration: none; font-size: 1.05rem; line-height: 1.2; }
+.brand a span { margin-left: 0.5rem; font-weight: 500; color: var(--accent); }
+.brand .pill { font-size: 0.65rem; line-height: 1.3; padding: 0 0.45rem; }
 nav, aside { overflow-y: auto; padding: 0 0.8rem 1rem; background: var(--card); }
 nav { grid-area: nav; border-right: 1px solid var(--line); }
 aside { grid-area: side; border-left: 1px solid var(--line); min-width: 0; }

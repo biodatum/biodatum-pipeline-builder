@@ -178,8 +178,10 @@ function Editor() {
   return (
     <div className="app" style={{ ['--side' as string]: `${panelWidth}px` }}>
       <header className="bar">
-        <a href="https://biodatum.io/" className="brand">Biodatum<span>Pipeline Builder</span></a>
-        <span className="pill dev" title="Early version: check every pipeline before you rely on it.">In active development</span>
+        <div className="brand">
+          <a href="https://biodatum.io/">Biodatum<span>Pipeline Builder</span></a>
+          <span className="pill dev" title="Early version: check every pipeline before you rely on it.">In development</span>
+        </div>
         {!errors.length && <span className={`pill${record ? ' tested' : ''}`} title={testedNote ?? 'This exact combination of steps and settings has not been run.'}>{record ? '✓ Tested' : 'Not tested'}</span>}
         <select
           aria-label="Start from a template"
