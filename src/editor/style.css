@@ -45,6 +45,9 @@ main { grid-area: main; position: relative; min-width: 0; min-height: 0; }
 .step header { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0.75rem; border-bottom: 1px solid var(--line); border-radius: 10px 10px 0 0; }
 .step header span { color: var(--muted); font-size: 0.75rem; }
 .step-samples header, .step-reference header { background: #e6f4f1; }
+.step header span { margin-left: auto; }
+.step .learn { display: inline-flex; align-self: center; color: var(--accent); border-radius: 4px; }
+.step .learn:hover { background: var(--accent); color: #fff; }
 .step p { margin: 0.3rem 0.75rem; font-size: 0.75rem; color: var(--muted); }
 .port { position: relative; display: flex; gap: 0.4rem; padding: 0.15rem 0.75rem; min-height: 22px; font-size: 0.8rem; }
 .port em { color: var(--muted); font-size: 0.7rem; }

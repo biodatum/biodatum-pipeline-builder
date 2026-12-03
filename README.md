@@ -9,6 +9,7 @@ Status (2026-12-02): phases 1 (generator) and 2 (editor) done; deployed to https
 npm ci
 npm run fetch                                   # module files at the pinned commits -> .cache/
 npm run dev                                     # editor on http://localhost:5173
+VITE_LEARN_URL=http://localhost:4321 npm run dev  # the same, with learn links to a local copy
 npm run build                                   # static site in dist/ (npm run preview to serve it)
 node src/cli.ts templates/short_reads.json out/ # generate a project without the editor
 npm test                                        # unit tests
@@ -25,6 +26,7 @@ Node >= 22.18 (runs TypeScript directly); dependencies pinned in `package.json`.
 | `catalogue/modules/` | one hand-written description per module: process arguments, typed ports, outputs, common settings, methods text |
 | `src/generator/` | graph validation and code generation; no filesystem or browser dependencies |
 | `src/editor/` | React Flow editor; `model.ts` holds the graph operations without UI |
+| `catalogue/learn.json` | tools with a page on learn.biodatum.io (graduation hat on their steps); empty for now: nothing links to the learn site yet |
 | `catalogue/testdata.json` | public test data (pinned URLs) for the generated `test` profile |
 | `catalogue/tested.json` | successful end-to-end runs, written by `tests/record.ts`; drives the "Tested" pill |
 | `src/cli.ts`, `src/load.ts` | Node wrapper |

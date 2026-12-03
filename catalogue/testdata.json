@@ -35,7 +35,7 @@
     },
     {
       "id": "human",
-      "label": "two small human samples with short reads and a matching 40 kb reference",
+      "label": "two small human samples with short reads and a 40 kb reference (only about 2% of the reads align to it, so this checks that the steps run, not variant calling)",
       "samples": [
         {
           "sample": "human1",

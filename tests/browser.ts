@@ -228,6 +228,10 @@ try {
   assert.match(await page.locator('.toast').innerText(), /Could not open/)
   await page.getByText(/^Builder revision \d{4}-\d{2}-\d{2}/).waitFor()
   await page.locator('.pill.dev').waitFor()
+  await page.getByLabel('Start from a template').selectOption('short_reads')
+  const linked = JSON.parse(readFileSync(join(root, 'catalogue', 'learn.json'), 'utf8'))
+  await page.locator('[data-node=trim]').waitFor()
+  assert.equal(await page.locator('.step .learn').count(), 'nf-core/fastp' in linked ? 1 : 0, 'only tools listed in learn.json get the hat')
   console.log('PASS templates and rejected file')
 
   // floating search

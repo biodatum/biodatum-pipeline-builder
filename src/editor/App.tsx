@@ -11,7 +11,7 @@ import { generate } from '../generator/generate.ts'
 import { REPO, type Revision } from '../generator/assemble.ts'
 import { validate } from '../generator/validate.ts'
 import { CodeView } from './CodeView.tsx'
-import { catalogue, sources, templates, testData, tested } from './data.ts'
+import { catalogue, learn, sources, templates, testData, tested } from './data.ts'
 import { downloadProject, save } from './download.ts'
 import { Finder } from './Finder.tsx'
 import { useHistory } from './history.ts'
@@ -61,6 +61,7 @@ function toView(graph: Graph, errors: string[], selected: string | null, previou
         subtitle: node.type === 'reference' ? `--${node.param} (${node.dataType})` : (spec?.summary ?? ''),
         inputs,
         outputs,
+        learn: node.type === 'module' ? learn[node.module] : undefined,
         problems: errors.filter((e) => e.startsWith(`${node.id}.`) || e.startsWith(`${node.id}:`)),
       },
     }

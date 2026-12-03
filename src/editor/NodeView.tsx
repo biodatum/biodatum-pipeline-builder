@@ -1,11 +1,25 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
 import type { Port } from './model.ts'
 
-export type ViewData = { title: string; subtitle: string; kind: string; inputs: Port[]; outputs: Port[]; problems: string[] }
+export type ViewData = { title: string; subtitle: string; kind: string; inputs: Port[]; outputs: Port[]; problems: string[]; learn?: string }
 export type ViewNode = Node<ViewData, 'step'>
 
 export const typeColor = (type: string): string =>
   ({ reads: '#0f766e', long_reads: '#7c3aed', assembly: '#b45309', fasta: '#b45309', bam: '#2563eb', bai: '#60a5fa', report: '#be123c', vcf: '#15803d' })[type] ?? '#64748b'
+
+/** Graduation hat linking to the tool's page on learn.biodatum.io. */
+function Learn({ url, tool }: { url: string; tool: string }) {
+  const label = `Learn this tool: ${tool}`
+  return (
+    <a className="learn nodrag nopan" href={url} target="_blank" rel="noopener noreferrer" title={label} aria-label={label} onClick={(e) => e.stopPropagation()}>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2 9l10-5 10 5-10 5z" />
+        <path d="M6 11v5c3.5 3 8.5 3 12 0v-5" />
+        <path d="M22 9v6" />
+      </svg>
+    </a>
+  )
+}
 
 function Row({ port, side, node }: { port: Port; side: 'in' | 'out'; node: string }) {
   const input = side === 'in'
@@ -33,6 +47,7 @@ export function NodeView({ id, data, selected }: NodeProps<ViewNode>) {
       <header>
         <strong>{id}</strong>
         <span>{data.title}</span>
+        {data.learn && <Learn url={data.learn} tool={data.title} />}
       </header>
       {data.subtitle && <p>{data.subtitle}</p>}
       {data.inputs.map((p) => <Row key={`i-${p.name}`} port={p} side="in" node={id} />)}
