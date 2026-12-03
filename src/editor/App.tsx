@@ -8,6 +8,7 @@ import { fingerprint } from '../generator/fingerprint.ts'
 import { extraArgs } from '../generator/options.ts'
 import type { Graph } from '../generator/types.ts'
 import { generate } from '../generator/generate.ts'
+import { REPO, type Revision } from '../generator/assemble.ts'
 import { validate } from '../generator/validate.ts'
 import { CodeView } from './CodeView.tsx'
 import { catalogue, sources, templates, testData, tested } from './data.ts'
@@ -25,9 +26,11 @@ const STORE = 'biodatum-pipeline-builder:graph'
 const SHORTCUT = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘F' : 'Ctrl+F'
 const TEMPLATE_NAMES: Record<string, string> = { short_reads: 'Short reads: variants', read_qc: 'Read QC: short and long', assembly_qc: 'Assembly QC' }
 
+declare const __REVISION__: Revision
+
 const LINKS = [
   ['biodatum.io', 'https://biodatum.io/'],
-  ['Source', 'https://github.com/biodatum/biodatum-pipeline-builder'],
+  ['Source', REPO],
   ['Impressum', 'https://biodatum.io/#/impressum'],
   ['Datenschutz', 'https://biodatum.io/#/datenschutz'],
 ]
@@ -176,7 +179,7 @@ function Editor() {
     <div className="app" style={{ ['--side' as string]: `${panelWidth}px` }}>
       <header className="bar">
         <a href="https://biodatum.io/" className="brand">Biodatum<span>Pipeline Builder</span></a>
-        <span className="pill" title="Early version: check every pipeline before you rely on it.">Beta</span>
+        <span className="pill dev" title="Early version: check every pipeline before you rely on it.">In active development</span>
         {!errors.length && <span className={`pill${record ? ' tested' : ''}`} title={testedNote ?? 'This exact combination of steps and settings has not been run.'}>{record ? '✓ Tested' : 'Not tested'}</span>}
         <select
           aria-label="Start from a template"
@@ -273,6 +276,12 @@ function Editor() {
           <p className="muted">Matching data types does not make a pipeline scientifically sound: check the steps and settings. Your pipeline stays in this browser; nothing is uploaded.</p>
         </section>
         <footer className="legal muted">
+          <p><strong>In active development:</strong> tools, settings and generated code can change at any time. Check every pipeline before you rely on it.</p>
+          <p>
+            Builder revision {__REVISION__.date}
+            {__REVISION__.hash && <> · <a href={`${REPO}/commit/${__REVISION__.hash}`} target="_blank" rel="noopener noreferrer">{__REVISION__.hash}</a></>}
+            {__REVISION__.modified && ' with uncommitted changes'}
+          </p>
           <p>Modules come from nf-core/modules and Biodatum Bricks (MIT). Not affiliated with or endorsed by nf-core.</p>
           <p>
             {LINKS.map(([label, url]) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{label}</a>)}

@@ -11,7 +11,9 @@ const graph = JSON.parse(readFileSync(join(root, 'templates', `${template}.json`
 const [catalogue, sources, testData] = [loadCatalogue(), loadSources(), loadTestData()]
 
 // the code that ran must be the code that is generated now
+// (not the README: the written one also names the builder revision)
 for (const [path, content] of Object.entries(generate(graph, catalogue, sources, testData).files)) {
+  if (path === 'README.md') continue
   if (readFileSync(join(run, path), 'utf8') !== content) throw new Error(`${path} differs from the current generator output`)
 }
 const [header, ...rows] = readFileSync(join(run, 'trace.txt'), 'utf8').trim().split('\n').map((l) => l.split('\t'))

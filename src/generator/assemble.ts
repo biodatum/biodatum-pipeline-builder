@@ -5,9 +5,20 @@ export interface ModuleFiles {
   licenses: Record<string, string> // source -> licence text
 }
 
+/** The commit of the builder, its date, and whether it had uncommitted changes. */
+export interface Revision { hash: string; date: string; modified: boolean }
+
+export const REPO = 'https://github.com/biodatum/biodatum-pipeline-builder'
+
+function generatedBy({ hash, date, modified }: Revision): string {
+  if (!hash) return '\n## Builder revision\nUnknown (built outside a git checkout).\n'
+  return `\n## Builder revision\n${date}, commit [\`${hash}\`](${REPO}/commit/${hash})${modified ? ', with uncommitted changes' : ''}.\n`
+}
+
 /** The complete project: generated files plus the copied modules. Used by the command line and the editor. */
-export function assemble(project: Project, files: ModuleFiles): Record<string, string> {
+export function assemble(project: Project, files: ModuleFiles, revision: Revision): Record<string, string> {
   const out = { ...project.files }
+  out['README.md'] += generatedBy(revision)
   for (const id of project.modules) {
     const module = files.modules[id]
     if (!module) throw new Error(`no files for module ${id}`)

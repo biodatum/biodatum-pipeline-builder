@@ -2,7 +2,7 @@
 
 Compose genomics pipelines from tested modules in the browser and download a Nextflow project.
 
-Status (2026-12-02): phases 1 (generator) and 2 (editor) done; beta, not yet deployed. The three templates have run with the real tools on small public data.
+Status (2026-12-02): phases 1 (generator) and 2 (editor) done; deployed to https://builder.biodatum.io (in active development; the page and every downloaded README show the commit and its date). The three templates have run with the real tools on small public data.
 
 ## Use
 ```

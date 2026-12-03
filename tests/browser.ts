@@ -11,6 +11,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import { assemble } from '../src/generator/assemble.ts'
 import { generate } from '../src/generator/generate.ts'
 import { loadCatalogue, loadModuleFiles, loadSources, root, loadTestData } from '../src/load.ts'
+import { revision } from '../src/revision.ts'
 import { fingerprint } from '../src/generator/fingerprint.ts'
 import type { Graph } from '../src/generator/types.ts'
 
@@ -82,7 +83,7 @@ try {
   const zip = unzipSync(readFileSync(await file.path()))
   const downloaded = Object.fromEntries(Object.entries(zip).map(([p, data]) => [p.replace(`${template.name}/`, ''), strFromU8(data)]))
   const project = generate(template, loadCatalogue(), loadSources(), loadTestData())
-  const expected = assemble(project, loadModuleFiles(project.modules))
+  const expected = assemble(project, loadModuleFiles(project.modules), revision())
   assert.deepEqual(Object.keys(downloaded).sort(), Object.keys(expected).sort())
   for (const path of Object.keys(expected)) assert.equal(downloaded[path], expected[path], path)
   console.log(`PASS built by clicking: ${Object.keys(expected).length} files identical to the command line`)
@@ -225,6 +226,8 @@ try {
   }
   await page.locator('input[type=file]').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"version":9}') })
   assert.match(await page.locator('.toast').innerText(), /Could not open/)
+  await page.getByText(/^Builder revision \d{4}-\d{2}-\d{2}/).waitFor()
+  await page.locator('.pill.dev').waitFor()
   console.log('PASS templates and rejected file')
 
   // floating search
