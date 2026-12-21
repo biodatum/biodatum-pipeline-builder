@@ -32,6 +32,10 @@ export function section(code: string, node: GraphNode): [number, number] | null 
     const start = find((l) => l.startsWith(`// ${node.id}: `))
     return start < 0 ? null : [start, blockEnd(start)]
   }
+  if (node.type === 'public') {
+    const start = find((l) => l.startsWith('// public data, fetched by region'))
+    return start < 0 ? null : [start, blockEnd(start)]
+  }
   if (node.type === 'reference') {
     const start = find((l) => l.startsWith(`if( !params.${node.param} )`))
     return start < 0 ? null : [start, blockEnd(start)]

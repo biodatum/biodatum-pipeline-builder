@@ -315,6 +315,39 @@ try {
 
   assert.deepEqual(errors, [])
   console.log('PASS no console errors, no external requests')
+  // public data: build the variant-calling pipeline on a region and compare the download with the generator
+  const publicGraph: Graph = JSON.parse(readFileSync(join(root, 'templates', 'public_variants.json'), 'utf8'))
+  const pub = await open(1500, 950)
+  await pub.evaluate(() => localStorage.clear())
+  await pub.reload()
+  await field(pub, 'Name', publicGraph.name)
+  await field(pub, 'Description', publicGraph.description!)
+  for (const node of publicGraph.nodes) {
+    await pub.locator(`[data-add="${node.type === 'module' ? node.module : node.type}"]`).click()
+    await field(pub, 'Step name', node.id)
+  }
+  assert.ok(await pub.locator('[data-add="public"]').isDisabled(), 'only one public data step')
+  await pub.getByRole('button', { name: 'Arrange' }).click()
+  await pub.waitForTimeout(600)
+  for (const { from, to } of publicGraph.edges) await link(pub, from, to)
+  assert.equal(await edgeCount(pub), publicGraph.edges.length, 'every connection was made')
+  await pub.getByRole('button', { name: 'Arrange' }).click()
+  await pub.locator('[data-node="public"] header').click()
+  await field(pub, 'Region', 'chrX:1-100')
+  assert.match(await pub.locator('aside .error').innerText(), /chromosomes 1 to 22/)
+  await field(pub, 'Region', 'chr20:10,000,000-10,200,000')
+  await pub.waitForTimeout(600)
+  await pub.screenshot({ path: join(shots, '8-public.png') })
+  const [saved] = await Promise.all([pub.waitForEvent('download'), pub.getByRole('button', { name: 'Download Nextflow project' }).click()])
+  const got = unzipSync(readFileSync(await saved.path()))
+  const wanted = generate(publicGraph, loadCatalogue(), loadSources(), loadTestData())
+  for (const [path, content] of Object.entries(assemble(wanted, loadModuleFiles(wanted.modules), revision()))) {
+    if (path === 'pipeline.graph.json') continue // node order follows the clicks
+    assert.equal(strFromU8(got[`${publicGraph.name}/${path}`] ?? got[path]), content, path)
+  }
+  assert.deepEqual(errors, [])
+  console.log('PASS public data: built by clicking, bad region refused, download equals the generator output')
+
 } finally {
   await browser.close()
   server.kill()

@@ -1,4 +1,5 @@
 // Graph editing operations without any UI. All functions return a new graph.
+import { DEFAULTS } from '../generator/public.ts'
 import type { Catalogue, Column, Graph, GraphNode, OptionValue } from '../generator/types.ts'
 import { outputType, slotsOf } from '../generator/validate.ts'
 
@@ -12,6 +13,7 @@ export interface Port { name: string; types: string[]; optional?: boolean; colle
 export function ports(node: GraphNode, catalogue: Catalogue): { inputs: Port[]; outputs: Port[] } {
   if (node.type === 'samples') return { inputs: [], outputs: node.columns.map((c) => ({ name: c, types: [c] })) }
   if (node.type === 'reference') return { inputs: [], outputs: [{ name: 'file', types: [node.dataType] }] }
+  if (node.type === 'public') return { inputs: [], outputs: [{ name: 'reads', types: ['reads'] }, { name: 'reference', types: ['fasta'] }] }
   return {
     inputs: slotsOf(catalogue, node.module).filter((s) => s.accepts.length).map((s) => ({ name: s.port, types: s.accepts, optional: s.optional, collect: s.collect })),
     outputs: Object.entries(catalogue[node.module].outputs).map(([name, type]) => ({ name, types: [type] })),
@@ -48,6 +50,11 @@ export function addModule(graph: Graph, module: string, at?: { x: number; y: num
 export function addSamples(graph: Graph, at?: { x: number; y: number }): Graph {
   if (graph.nodes.some((n) => n.type === 'samples')) return graph
   return add(graph, { id: freeName(ids(graph), 'samples'), type: 'samples', columns: ['reads'] }, at)
+}
+
+export function addPublic(graph: Graph, at?: { x: number; y: number }): Graph {
+  if (graph.nodes.some((n) => n.type === 'public')) return graph
+  return add(graph, { id: freeName(ids(graph), 'public'), type: 'public', ...DEFAULTS }, at)
 }
 
 export function addReference(graph: Graph, dataType = 'fasta', at?: { x: number; y: number }): Graph {
@@ -186,6 +193,10 @@ export function parseGraph(data: unknown, catalogue: Catalogue): Graph {
       return { id, type: 'samples', columns: n.columns as Column[] }
     }
     if (n.type === 'reference') return { id, type: 'reference', dataType: text(n.dataType, 'data type'), param: text(n.param, 'parameter') }
+    if (n.type === 'public') {
+      if (n.dataset !== 'HG002' || typeof n.fraction !== 'number') return fail('bad public data')
+      return { id, type: 'public', dataset: n.dataset, region: text(n.region, 'region'), fraction: n.fraction }
+    }
     if (n.type !== 'module') return fail('unknown node type')
     const module = text(n.module, 'module')
     if (!Object.hasOwn(catalogue, module)) fail(`unknown module "${module}"`)

@@ -7,6 +7,7 @@ export const CATEGORIES = ['Inputs', 'Reads', 'Alignment', 'Variants', 'Assembly
 
 export const ITEMS: Item[] = [
   { what: 'samples', label: 'Samplesheet', summary: 'One row per sample', category: 'Inputs', keywords: 'input csv' },
+  { what: 'public', label: 'Public reads (region)', summary: 'A slice of a public human genome', category: 'Inputs', keywords: 'input test data giab hg002 download' },
   { what: 'reference', label: 'Reference file', summary: 'One file used for all samples', category: 'Inputs', keywords: 'input genome fasta' },
   ...Object.values(catalogue)
     .sort((a, b) => a.label.localeCompare(b.label))

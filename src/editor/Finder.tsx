@@ -2,12 +2,12 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { search } from './items.ts'
 
 /** Floating search: type, choose with the arrow keys, Enter adds the step, Escape closes. */
-export function Finder({ hasSamples, onAdd, onClose }: { hasSamples: boolean; onAdd: (what: string) => void; onClose: () => void }) {
+export function Finder({ present, onAdd, onClose }: { present: string[]; onAdd: (what: string) => void; onClose: () => void }) {
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const dialog = useRef<HTMLDialogElement>(null)
   const list = useRef<HTMLUListElement>(null)
-  const matches = search(query).filter((i) => !(i.what === 'samples' && hasSamples))
+  const matches = search(query).filter((i) => !present.includes(i.what))
   const active = Math.min(index, matches.length - 1)
 
   // a modal <dialog> keeps the focus inside and gives it back when it closes

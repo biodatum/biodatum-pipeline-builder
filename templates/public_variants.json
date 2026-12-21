@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "name": "public-variants",
+  "description": "Alignment, duplicate marking, alignment counts and variant calling on a region of a public human genome (Genome in a Bottle HG002), with its benchmark variants for checking the result.",
+  "nodes": [
+    {
+      "id": "public",
+      "type": "public",
+      "dataset": "HG002",
+      "region": "chr20:10000000-10200000",
+      "fraction": 0.5
+    },
+    {
+      "id": "bwa_index",
+      "type": "module",
+      "module": "nf-core/bwa/index"
+    },
+    {
+      "id": "bwa_mem",
+      "type": "module",
+      "module": "nf-core/bwa/mem"
+    },
+    {
+      "id": "picard_markduplicates",
+      "type": "module",
+      "module": "nf-core/picard/markduplicates"
+    },
+    {
+      "id": "samtools_index",
+      "type": "module",
+      "module": "nf-core/samtools/index"
+    },
+    {
+      "id": "samtools_faidx",
+      "type": "module",
+      "module": "nf-core/samtools/faidx"
+    },
+    {
+      "id": "gatk4_createsequencedictionary",
+      "type": "module",
+      "module": "nf-core/gatk4/createsequencedictionary"
+    },
+    {
+      "id": "gatk4_haplotypecaller",
+      "type": "module",
+      "module": "nf-core/gatk4/haplotypecaller"
+    },
+    {
+      "id": "samtools_flagstat",
+      "type": "module",
+      "module": "nf-core/samtools/flagstat"
+    }
+  ],
+  "edges": [
+    {
+      "from": "public.reference",
+      "to": "bwa_index.fasta"
+    },
+    {
+      "from": "public.reads",
+      "to": "bwa_mem.reads"
+    },
+    {
+      "from": "bwa_index.index",
+      "to": "bwa_mem.index"
+    },
+    {
+      "from": "public.reference",
+      "to": "bwa_mem.fasta"
+    },
+    {
+      "from": "bwa_mem.bam",
+      "to": "picard_markduplicates.bam"
+    },
+    {
+      "from": "picard_markduplicates.bam",
+      "to": "samtools_index.bam"
+    },
+    {
+      "from": "public.reference",
+      "to": "samtools_faidx.fasta"
+    },
+    {
+      "from": "public.reference",
+      "to": "gatk4_createsequencedictionary.fasta"
+    },
+    {
+      "from": "picard_markduplicates.bam",
+      "to": "gatk4_haplotypecaller.bam"
+    },
+    {
+      "from": "samtools_index.index",
+      "to": "gatk4_haplotypecaller.bai"
+    },
+    {
+      "from": "public.reference",
+      "to": "gatk4_haplotypecaller.fasta"
+    },
+    {
+      "from": "samtools_faidx.fai",
+      "to": "gatk4_haplotypecaller.fai"
+    },
+    {
+      "from": "gatk4_createsequencedictionary.dict",
+      "to": "gatk4_haplotypecaller.dict"
+    },
+    {
+      "from": "picard_markduplicates.bam",
+      "to": "samtools_flagstat.bam"
+    },
+    {
+      "from": "samtools_index.index",
+      "to": "samtools_flagstat.bai"
+    }
+  ]
+}

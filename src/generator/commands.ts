@@ -1,6 +1,7 @@
 // The commands of a pipeline as one would type them without Nextflow, for one sample.
 // Written by hand after the module scripts of the pinned versions; a module update means checking them again.
 import { argumentsOf } from './options.ts'
+import { DATASETS, SEED, chromosomeOf } from './public.ts'
 import type { Catalogue, Graph, GraphNode } from './types.ts'
 import { slotsOf } from './validate.ts'
 
@@ -175,6 +176,7 @@ const STEPS: Record<string, (c: Context) => Step> = {
 }
 
 export const hasCommand = (module: string) => Object.hasOwn(STEPS, module)
+const PUBLIC_MODULE = 'public data (needs samtools and tabix)'
 
 export interface StepCommand { node: string; module: string; lines: string[] }
 
@@ -188,6 +190,22 @@ export function commandsOf(graph: Graph, catalogue: Catalogue): StepCommand[] {
   for (const node of inOrder(graph)) {
     if (node.type === 'samples') for (const c of node.columns) made.set(`${node.id}.${c}`, COLUMN_FILES[c])
     else if (node.type === 'reference') made.set(`${node.id}.file`, [`$${node.param.toUpperCase()}`])
+    else if (node.type === 'public') {
+      const data = DATASETS[node.dataset]
+      const chromosome = chromosomeOf(node.region)
+      const subsample = node.fraction < 1 ? ` --subsample ${node.fraction} --subsample-seed ${SEED}` : ''
+      out.push({
+        node: node.id,
+        module: PUBLIC_MODULE,
+        lines: [
+          `samtools faidx '${data.fasta}' ${chromosome} > ${chromosome}.fa`,
+          `samtools view -b${subsample} '${data.bam}' '${node.region}' \\\n    | samtools collate -u -O - collate_tmp \\\n    | samtools fastq -1 \${SAMPLE}_R1.fastq.gz -2 \${SAMPLE}_R2.fastq.gz -0 /dev/null -s /dev/null -n -`,
+          `tabix -h '${data.truthVcf}' '${node.region}' | bgzip > \${SAMPLE}.truth.vcf.gz`,
+        ],
+      })
+      made.set(`${node.id}.reads`, ['${SAMPLE}_R1.fastq.gz', '${SAMPLE}_R2.fastq.gz'])
+      made.set(`${node.id}.reference`, [`${chromosome}.fa`])
+    }
     else {
       const step = commandOf(node, graph, catalogue, made, uses(node.module) > 1)
       out.push({ node: node.id, module: node.module, lines: step.lines })
@@ -218,14 +236,15 @@ export function script(graph: Graph, catalogue: Catalogue): string {
   const steps = commandsOf(graph, catalogue)
   const variables: string[] = []
   const samples = graph.nodes.find((n) => n.type === 'samples')
-  if (steps.some((s) => s.lines.join().includes('SAMPLE'))) variables.push('SAMPLE=sample1')
+  const fetched = graph.nodes.find((n) => n.type === 'public')
+  if (steps.some((s) => s.lines.join().includes('SAMPLE'))) variables.push(`SAMPLE=${fetched?.type === 'public' ? fetched.dataset : 'sample1'}`)
   if (samples?.type === 'samples') {
     if (samples.columns.includes('reads')) variables.push('READS_1=/path/to/sample1_R1.fastq.gz', 'READS_2=/path/to/sample1_R2.fastq.gz')
     if (samples.columns.includes('long_reads')) variables.push('LONG_READS=/path/to/sample1_long.fastq.gz')
     if (samples.columns.includes('assembly')) variables.push('ASSEMBLY=/path/to/sample1.fasta.gz')
   }
   for (const n of graph.nodes) if (n.type === 'reference') variables.push(`${n.param.toUpperCase()}=/path/to/${n.param}`)
-  const versions = [...new Set(steps.map((s) => `#   ${s.module.split('/').slice(1).join('/')} ${catalogue[s.module].version}`))]
+  const versions = [...new Set(steps.filter((s) => s.module !== PUBLIC_MODULE).map((s) => `#   ${s.module.split('/').slice(1).join('/')} ${catalogue[s.module].version}`))]
   return `#!/usr/bin/env bash
 # ${graph.name}: the commands of the pipeline for one sample, written out by the Biodatum pipeline builder.
 # Edit the variables below. Paired-end short reads are assumed. Run it in an empty folder.
@@ -233,7 +252,7 @@ export function script(graph: Graph, catalogue: Catalogue): string {
 # Written from the module scripts; the tested form is the Nextflow project, so check these before use.
 #
 # Versions (install them yourself):
-${versions.join('\n')}
+${[...(fetched ? ['#   samtools and tabix (htslib) 1.25, for the public data'] : []), ...versions].join('\n')}
 set -euo pipefail
 
 ${variables.join('\n')}

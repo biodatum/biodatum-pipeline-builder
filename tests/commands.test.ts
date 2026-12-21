@@ -40,7 +40,7 @@ test('every tool has a command, and the templates leave no gaps', () => {
   for (const file of readdirSync(join(root, 'templates'))) {
     const graph = template(file)
     const steps = commandsOf(graph, catalogue)
-    assert.equal(steps.length, graph.nodes.filter((n) => n.type === 'module').length)
+    assert.equal(steps.length, graph.nodes.filter((n) => n.type === 'module').length + (graph.nodes.some((n) => n.type === 'public') ? 1 : 0)) // the fetch of public data is one extra step
     assert.doesNotMatch(script(graph, catalogue), /<[a-z]|undefined/, file)
   }
 })

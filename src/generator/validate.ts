@@ -1,4 +1,5 @@
 import { settingErrors } from './options.ts'
+import { DATASETS, fractionError, regionError } from './public.ts'
 import type { Catalogue, Graph, GraphNode, Slot } from './types.ts'
 
 // Everything a user can type ends up in generated Groovy and shell code, so it is restricted to safe characters.
@@ -7,7 +8,7 @@ const NODE_ID = /^[a-z][a-z0-9_]{0,30}$/
 const PARAM = /^[a-z][a-z0-9_]{0,30}$/
 export const SAFE_ARGS = /^[A-Za-z0-9 _.,:=+/%-]*$/
 const COLUMNS = ['reads', 'long_reads', 'assembly']
-const RESERVED_PARAMS = ['input', 'outdir', 'max_cpus', 'max_memory', 'help']
+const RESERVED_PARAMS = ['input', 'outdir', 'max_cpus', 'max_memory', 'help', 'region', 'keep_fraction']
 
 export interface Connection {
   from: { node: GraphNode; output: string; type: string }
@@ -26,6 +27,7 @@ export function slotsOf(catalogue: Catalogue, moduleId: string): Slot[] {
 }
 
 export function outputType(catalogue: Catalogue, node: GraphNode, output: string): string | undefined {
+  if (node.type === 'public') return output === 'reads' ? 'reads' : output === 'reference' ? 'fasta' : undefined
   if (node.type === 'samples') return node.columns.includes(output as never) ? output : undefined
   if (node.type === 'reference') return output === 'file' ? node.dataType : undefined
   const outputs = catalogue[node.module]?.outputs
@@ -57,9 +59,13 @@ export function validate(graph: Graph, catalogue: Catalogue): Checked {
       if (params.has(node.param)) errors.push(`${node.id}: parameter "${node.param}" is used twice`)
       if (!PARAM.test(node.dataType)) errors.push(`${node.id}: invalid data type`)
       params.add(node.param)
+    } else if (node.type === 'public') {
+      if (!Object.hasOwn(DATASETS, node.dataset)) errors.push(`${node.id}: unknown dataset`)
+      for (const error of [regionError(node.region), fractionError(node.fraction)]) if (error) errors.push(`${node.id}: ${error}`)
     } else errors.push('unknown node type')
   }
   if (graph.nodes.filter((n) => n.type === 'samples').length > 1) errors.push('only one samplesheet node is supported')
+  if (graph.nodes.filter((n) => n.type === 'public').length > 1) errors.push('only one public data node is supported')
   if (!graph.nodes.some((n) => n.type === 'module')) errors.push('the pipeline has no modules')
   if (errors.length) return { errors, order: [], connections: [] }
 

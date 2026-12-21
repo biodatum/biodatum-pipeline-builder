@@ -14,7 +14,7 @@ function restore(): string[] {
   }
 }
 
-export function Palette({ hasSamples, onAdd }: { hasSamples: boolean; onAdd: (what: string) => void }) {
+export function Palette({ present, onAdd }: { present: string[]; onAdd: (what: string) => void }) {
   const [query, setQuery] = useState('')
   const [collapsed, setCollapsed] = useState<string[]>(restore)
   useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify(collapsed)) } catch { /* not saved */ } }, [collapsed])
@@ -46,7 +46,7 @@ export function Palette({ hasSamples, onAdd }: { hasSamples: boolean; onAdd: (wh
             {open && (
               <ul>
                 {list.map((item) => {
-                  const disabled = item.what === 'samples' && hasSamples
+                  const disabled = present.includes(item.what)
                   return (
                     <li key={item.what}>
                       <button

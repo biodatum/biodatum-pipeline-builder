@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { inOrder } from '../generator/commands.ts'
+import { DATASETS, MAX_REGION, fractionError, regionError } from '../generator/public.ts'
 import type { Column, Graph, GraphNode } from '../generator/types.ts'
 import { CommandLine } from './CommandLine.tsx'
 import { catalogue } from './data.ts'
@@ -46,7 +47,7 @@ export function Panel({ graph, node, onChange, onSelect }: Props) {
   const spec = node.type === 'module' ? catalogue[node.module] : undefined
   return (
     <section>
-      <h2>{spec?.label ?? (node.type === 'samples' ? 'Samplesheet' : 'Reference file')}</h2>
+      <h2>{spec?.label ?? (node.type === 'samples' ? 'Samplesheet' : node.type === 'public' ? 'Public reads (region)' : 'Reference file')}</h2>
       <Field
         label="Step name"
         value={node.id}
@@ -83,6 +84,38 @@ export function Panel({ graph, node, onChange, onSelect }: Props) {
             </label>
           ))}
         </fieldset>
+      )}
+      {node.type === 'public' && (
+        <>
+          <p className="muted">{DATASETS[node.dataset].label}. The pipeline downloads only this region, with the chromosome’s reference sequence and the variants known to be true there.</p>
+          <Field
+            label="Region"
+            value={node.region}
+            hint={`For example chr20:10000000-10200000, at most ${MAX_REGION / 1e6} Mb`}
+            onCommit={(text) => {
+              const region = text.replaceAll(',', '').trim()
+              const error = regionError(region)
+              if (error) return error
+              update({ ...node, region })
+            }}
+          />
+          <Field
+            label="Fraction of read pairs to keep"
+            value={String(node.fraction)}
+            hint="1 keeps all (about 60x); 0.5 is about 30x"
+            onCommit={(text) => {
+              const fraction = Number(text)
+              const error = fractionError(fraction)
+              if (error) return error
+              update({ ...node, fraction })
+            }}
+          />
+          <p className="muted">
+            Public data from <a href="https://registry.opendata.aws/giab/" target="_blank" rel="noopener noreferrer">Genome in a Bottle</a>: cite them if you publish.
+            These reads were already aligned to the region once, so they map better than real data would.
+          </p>
+          <CommandLine graph={graph} node={node.id} />
+        </>
       )}
       {node.type === 'reference' && (
         <>

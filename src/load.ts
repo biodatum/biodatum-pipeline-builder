@@ -21,7 +21,8 @@ export function loadModuleFiles(ids: string[]): ModuleFiles {
   const out: ModuleFiles = { modules: {}, licenses: {} }
   for (const id of ids) {
     const [org] = id.split('/')
-    const dir = join(root, '.cache', org, 'modules', id)
+    // "local" modules are part of this repository, the others are fetched at pinned commits
+    const dir = org === 'local' ? join(root, 'modules', id) : join(root, '.cache', org, 'modules', id)
     if (!existsSync(dir)) throw new Error(`${dir} is missing: run "npm run fetch"`)
     const files = readdirSync(dir, { recursive: true, withFileTypes: true })
       .filter((e) => e.isFile())
@@ -29,7 +30,7 @@ export function loadModuleFiles(ids: string[]): ModuleFiles {
       .filter((p) => !p.startsWith('tests/') && !p.startsWith('.conda-lock'))
       .sort()
     out.modules[id] = Object.fromEntries(files.map((p) => [p, readFileSync(join(dir, p), 'utf8')]))
-    out.licenses[org] = readFileSync(join(root, '.cache', org, 'LICENSE'), 'utf8')
+    out.licenses[org] = readFileSync(org === 'local' ? join(root, 'LICENSE') : join(root, '.cache', org, 'LICENSE'), 'utf8')
   }
   return out
 }

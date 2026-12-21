@@ -1,8 +1,10 @@
 import { argumentsOf } from './options.ts'
+import { DATASETS, PUBLIC_MODULES, REGION, SEED, chromosomeOf } from './public.ts'
 import type { Catalogue, Column, Graph, GraphNode, Slot, Sources, TestData } from './types.ts'
 import { validate, type Connection } from './validate.ts'
 
 type ModuleNode = Extract<GraphNode, { type: 'module' }>
+type PublicNode = Extract<GraphNode, { type: 'public' }>
 type Scope = 'sample' | 'ref'
 interface Channel { expr: string; scope: Scope }
 interface Wired { slot: Slot; sources: Channel[]; name: string }
@@ -31,6 +33,7 @@ export function generate(graph: Graph, catalogue: Catalogue, sources: Sources, t
 
   const samples = graph.nodes.find((n) => n.type === 'samples')
   const references = graph.nodes.filter((n) => n.type === 'reference')
+  const fetched = graph.nodes.find((n): n is PublicNode => n.type === 'public')
   const usedColumns = new Set(connections.filter((c) => c.from.node.type === 'samples').map((c) => c.from.output as Column))
   const scopes = new Map<string, Scope>()
   const body: string[] = []
@@ -38,6 +41,7 @@ export function generate(graph: Graph, catalogue: Catalogue, sources: Sources, t
   const channelOf = (c: Connection['from']): Channel => {
     if (c.node.type === 'samples') return { expr: `ch_${c.output}`, scope: 'sample' }
     if (c.node.type === 'reference') return { expr: `ch_${c.node.param}`, scope: 'ref' }
+    if (c.node.type === 'public') return { expr: `ch_public_${c.output}`, scope: c.output === 'reads' ? 'sample' : 'ref' }
     return { expr: `${alias.get(c.node.id)}.out.${c.output}`, scope: scopes.get(c.node.id)! }
   }
 
@@ -109,29 +113,32 @@ export function generate(graph: Graph, catalogue: Catalogue, sources: Sources, t
   })
 
   // The first public data set that provides every input of this pipeline.
+  // A pipeline that only fetches public data needs no files: its test profile just limits the resources.
   const test = usedColumns.size
     ? testData?.sets.find((s) => headers(usedColumns).every((h) => s.samples.some((row) => row[h])) && references.every((r) => s.references[r.param]))
-    : undefined
+    : fetched && !references.length && testData
+      ? { id: 'public', label: `the region of ${fetched.dataset} selected in the pipeline`, samples: [], references: {} }
+      : undefined
 
   const files: Record<string, string> = {
     'main.nf': mainNf(graph, includes, samples ? usedColumns : new Set(), references, body,
       // MultiQC does not publish its version to the topic (nf-core convention), so it is added here
-      order.filter((n) => n.module === 'nf-core/multiqc').map((n) => `\n    .mix(${alias.get(n.id)}.out.versions)`).join('')),
-    'nextflow.config': nextflowConfig(graph, usedColumns.size > 0, references, test),
+      order.filter((n) => n.module === 'nf-core/multiqc').map((n) => `\n    .mix(${alias.get(n.id)}.out.versions)`).join(''), fetched),
+    'nextflow.config': nextflowConfig(graph, usedColumns.size > 0, references, test, fetched),
     'conf/base.config': BASE_CONFIG,
-    'conf/modules.config': modulesConfig(order, catalogue, alias),
-    'nextflow_schema.json': schema(graph, usedColumns.size > 0, references),
+    'conf/modules.config': modulesConfig(order, catalogue, alias, fetched),
+    'nextflow_schema.json': schema(graph, usedColumns.size > 0, references, fetched),
     'modules.json': modulesJson(graph, order, catalogue, sources),
-    'README.md': readme(graph, order, catalogue, usedColumns, references, sources, test && { set: test, source: testData!.source }),
+    'README.md': readme(graph, order, catalogue, usedColumns, references, sources, test && { set: test, source: fetched && !usedColumns.size ? 'Genome in a Bottle' : testData!.source }, fetched),
     'pipeline.graph.json': JSON.stringify({ ...graph, layout: undefined }, null, 2) + '\n',
   }
   if (usedColumns.size) files['assets/samplesheet.csv'] = exampleSamplesheet(usedColumns)
-  if (test) {
+  if (test && usedColumns.size) {
     const columns = headers(usedColumns)
     const rows = test.samples.map((row) => [row.sample, ...columns.map((h) => row[h] ?? '')].join(','))
     files['assets/test_samplesheet.csv'] = [`sample,${columns.join(',')}`, ...rows].join('\n') + '\n'
   }
-  return { files, modules: [...new Set(order.map((n) => n.module))] }
+  return { files, modules: [...(fetched ? PUBLIC_MODULES : []), ...new Set(order.map((n) => n.module))] }
 }
 
 function literal(value: unknown): string {
@@ -162,8 +169,23 @@ function collected(node: ModuleNode, slots: Wired[], before: string[]): string {
   return `${variable}.map { files -> [ [ id: '${node.id}' ], ${rest.join(', ')} ] }`
 }
 
-function mainNf(graph: Graph, includes: string[], columns: Set<Column>, references: Extract<GraphNode, { type: 'reference' }>[], body: string[], extraVersions: string): string {
+function mainNf(graph: Graph, includes: string[], columns: Set<Column>, references: Extract<GraphNode, { type: 'reference' }>[], body: string[], extraVersions: string, fetched?: PublicNode): string {
   const setup: string[] = []
+  if (fetched) {
+    const data = DATASETS[fetched.dataset]
+    includes = [...['reference', 'reads', 'truth'].map((m) => `include { GIAB_${m.toUpperCase()} } from './modules/local/giab/${m}/main'`), ...includes]
+    setup.push(`// public data, fetched by region from its publisher
+if( !(params.region ==~ /${REGION.source.replaceAll('/', '\\/')}/) ) { error "Invalid --region: '\${params.region}'" }
+if( !((params.keep_fraction as double) > 0 && (params.keep_fraction as double) <= 1) ) { error "--keep_fraction must be between 0 and 1" }
+def public_meta = [ id: '${fetched.dataset}', single_end: false ]
+def chromosome = params.region.tokenize(':')[0]
+GIAB_REFERENCE(channel.value([ [ id: chromosome ], '${data.fasta}', chromosome ]))
+ch_public_reference = GIAB_REFERENCE.out.fasta
+GIAB_READS(channel.of([ public_meta, '${data.bam}', params.region, params.keep_fraction, ${SEED} ]))
+ch_public_reads = GIAB_READS.out.reads
+// the variants known to be true in this region, saved for comparison
+GIAB_TRUTH(channel.of([ public_meta, '${data.truthVcf}', params.region ]), file('${data.truthBed}'))`)
+  }
   for (const r of references) {
     setup.push(`if( !params.${r.param} ) { error "Please provide --${r.param}" }\nch_${r.param} = channel.value([ [ id: '${r.param}' ], file(params.${r.param}, checkIfExists: true) ])`)
   }
@@ -206,12 +228,11 @@ ${indent([...setup, ...body, versions].join('\n\n'))}
 `
 }
 
-function nextflowConfig(graph: Graph, hasSamples: boolean, references: Extract<GraphNode, { type: 'reference' }>[], test?: TestData['sets'][number]): string {
+function nextflowConfig(graph: Graph, hasSamples: boolean, references: Extract<GraphNode, { type: 'reference' }>[], test?: TestData['sets'][number], fetched?: PublicNode): string {
   const testProfile = test
     ? `    // small public data: checks that the pipeline runs on this machine, not that its results are right
     test {
-        params.input      = "\${projectDir}/assets/test_samplesheet.csv"
-${references.map((r) => `        params.${r.param.padEnd(10)} = '${test.references[r.param]}'\n`).join('')}        params.max_cpus   = 4
+${hasSamples ? '        params.input      = "\${projectDir}/assets/test_samplesheet.csv"\n' : ''}${references.map((r) => `        params.${r.param.padEnd(10)} = '${test.references[r.param]}'\n`).join('')}        params.max_cpus   = 4
         params.max_memory = '15.GB'
         process.resourceLimits = [ cpus: 4, memory: '15.GB' ]
     }\n`
@@ -219,6 +240,7 @@ ${references.map((r) => `        params.${r.param.padEnd(10)} = '${test.referenc
   const params = [
     ...(hasSamples ? ['input      = null'] : []),
     ...references.map((r) => `${r.param.padEnd(10)} = null`),
+    ...(fetched ? [`region     = '${fetched.region}'`, `keep_fraction = ${fetched.fraction}`] : []),
     "outdir     = 'results'",
     'max_cpus   = 8',
     "max_memory = '30.GB'",
@@ -265,7 +287,7 @@ const BASE_CONFIG = `process {
 }
 `
 
-function modulesConfig(order: ModuleNode[], catalogue: Catalogue, alias: Map<string, string>): string {
+function modulesConfig(order: ModuleNode[], catalogue: Catalogue, alias: Map<string, string>, fetched?: PublicNode): string {
   const uses = (module: string) => order.filter((n) => n.module === module).length
   const blocks = order.map((node) => {
     const spec = catalogue[node.module]
@@ -282,14 +304,20 @@ function modulesConfig(order: ModuleNode[], catalogue: Catalogue, alias: Map<str
     lines.push(`publishDir = [ path: { "\${params.outdir}/${node.id}" }, mode: 'copy' ]`)
     return `    withName: '${alias.get(node.id)}' {\n${indent(lines.join('\n'), 8)}\n    }`
   })
+  // the fetched files are saved too, so they can be looked at and used outside the pipeline
+  if (fetched) blocks.unshift(`    withName: 'GIAB_.*' {\n        publishDir = [ path: { "\${params.outdir}/${fetched.id}" }, mode: 'copy' ]\n    }`)
   return `process {\n${blocks.join('\n')}\n}\n`
 }
 
-function schema(graph: Graph, hasSamples: boolean, references: Extract<GraphNode, { type: 'reference' }>[]): string {
+function schema(graph: Graph, hasSamples: boolean, references: Extract<GraphNode, { type: 'reference' }>[], fetched?: PublicNode): string {
   const properties: Record<string, object> = {}
   if (hasSamples) properties.input = { type: 'string', format: 'file-path', description: 'Samplesheet (CSV)' }
   for (const r of references) properties[r.param] = { type: 'string', format: 'file-path', description: `Reference file (${r.dataType})` }
   const required = Object.keys(properties)
+  if (fetched) {
+    properties.region = { type: 'string', pattern: REGION.source, default: fetched.region, description: `Region of ${fetched.dataset} to fetch (GRCh38)` }
+    properties.keep_fraction = { type: 'number', exclusiveMinimum: 0, maximum: 1, default: fetched.fraction, description: 'Fraction of the read pairs to keep' }
+  }
   properties.outdir = { type: 'string', format: 'directory-path', default: 'results' }
   properties.max_cpus = { type: 'integer', default: 8 }
   properties.max_memory = { type: 'string', default: '30.GB' }
@@ -324,7 +352,7 @@ function exampleSamplesheet(columns: Set<Column>): string {
   return `sample,${h.join(',')}\nsample1,${h.map((c) => COLUMN_EXAMPLES[c]).join(',')}\n`
 }
 
-function readme(graph: Graph, order: ModuleNode[], catalogue: Catalogue, columns: Set<Column>, references: Extract<GraphNode, { type: 'reference' }>[], sources: Sources, test?: { set: TestData['sets'][number]; source: string }): string {
+function readme(graph: Graph, order: ModuleNode[], catalogue: Catalogue, columns: Set<Column>, references: Extract<GraphNode, { type: 'reference' }>[], sources: Sources, test?: { set: TestData['sets'][number]; source: string }, fetched?: PublicNode): string {
   const options = [...(columns.size ? ['--input samplesheet.csv'] : []), ...references.map((r) => `--${r.param} <file>`)]
   const rows = order.map((n) => `| ${n.id} | ${catalogue[n.module].id} |`)
   return `# ${graph.name}
@@ -348,12 +376,18 @@ nextflow run main.nf -profile test,mamba
 (or \`-profile test,conda\`). Data: ${test.set.label}, from ${test.source}; Nextflow downloads it. The test uses at most 4 CPUs and requests at most 15 GB of memory.${order.some((n) => n.module === 'nf-core/yak/count') ? ' `yak count` allocates its k-mer filter in full (about 16 GB with `-b 37`), whatever the data size.' : ''}
 The first run also builds the software environments (several GB). A successful test means every task completed on this machine; it does not check the results.
 ` : ''}${columns.size ? `\n## Samplesheet\nColumns: \`sample,${headers(columns).join(',')}\` (see \`assets/samplesheet.csv\`). Leave a cell empty if a sample has no such file; a step that needs several files of one sample stops with an error if one is missing.\n` : ''}
+${fetched ? `
+## Public data
+The pipeline downloads reads of ${DATASETS[fetched.dataset].label}, for the region \`${fetched.region}\` (change with \`--region\`; keep more or fewer read pairs with \`--keep_fraction\`), the reference sequence of that chromosome, and the variants known to be true there (\`results/${fetched.id}/\`).
+These reads were chosen because they had already been aligned to the region, so more of them map than in real data; pairs with a mate outside the region are left out. The region limits how much is downloaded, apart from the alignment index (9 MB) and the list of confident intervals (11 MB).
+Data are fetched from Genome in a Bottle (NIST): https://registry.opendata.aws/giab/ - cite Zook et al., Sci Data 3:160025 (2016), and for the known variants Wagner et al., Cell Genomics 2:100128 (2022).
+` : ''}
 ## Steps
 | Step | Module |
 |---|---|
 ${rows.join('\n')}
 
-Modules are copied unchanged from ${Object.entries(sources).map(([org, s]) => `[${org}](${s.url.replace(/\.git$/, '')}) at \`${s.commit.slice(0, 7)}\``).join(' and ')}, both MIT licensed (see \`modules/<org>/LICENSE\`). Each tool has its own licence.
+Modules are copied unchanged from ${Object.entries(sources).map(([org, s]) => `[${org}](${s.url.replace(/\.git$/, '')}) at \`${s.commit.slice(0, 7)}\``).join(' and ')}, both MIT licensed (see \`modules/<org>/LICENSE\`). Each tool has its own licence.${fetched ? ' The modules in \`modules/local\` come with the builder (MIT).' : ''}
 
 ## What was checked
 The builder only connects inputs and outputs whose data types match. It does not check that a combination of steps is scientifically appropriate: review the pipeline and the parameters before using the results.

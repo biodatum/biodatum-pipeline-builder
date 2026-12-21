@@ -71,6 +71,8 @@ export type Column = 'reads' | 'long_reads' | 'assembly'
 export type GraphNode =
   | { id: string; type: 'samples'; columns: Column[] }
   | { id: string; type: 'reference'; dataType: string; param: string }
+  /** Public data fetched by region while the pipeline runs (see public.ts). */
+  | { id: string; type: 'public'; dataset: 'HG002'; region: string; fraction: number }
   | { id: string; type: 'module'; module: string; args?: string; options?: Record<string, OptionValue>; useDefaults?: boolean }
 
 export interface Edge {

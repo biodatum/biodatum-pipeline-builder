@@ -57,8 +57,8 @@ function toView(graph: Graph, errors: string[], selected: string | null, previou
       selected: node.id === selected,
       data: {
         kind: node.type,
-        title: spec?.label ?? (node.type === 'samples' ? 'Samplesheet' : 'Reference file'),
-        subtitle: node.type === 'reference' ? `--${node.param} (${node.dataType})` : (spec?.summary ?? ''),
+        title: spec?.label ?? KINDS[node.type],
+        subtitle: node.type === 'reference' ? `--${node.param} (${node.dataType})` : node.type === 'public' ? `${node.dataset} ${node.region}` : (spec?.summary ?? ''),
         inputs,
         outputs,
         learn: node.type === 'module' ? learn[node.module] : undefined,
@@ -67,6 +67,8 @@ function toView(graph: Graph, errors: string[], selected: string | null, previou
     }
   })
 }
+
+const KINDS: Record<string, string> = { samples: 'Samplesheet', public: 'Public reads (region)', reference: 'Reference file' }
 
 function Editor() {
   const { value: graph, set: setGraph, undo, redo, canUndo, canRedo } = useHistory<Graph>(restore)
@@ -82,7 +84,7 @@ function Editor() {
   const flow = useReactFlow()
   const file = useRef<HTMLInputElement>(null)
 
-  const errors = useMemo(() => (graph.nodes.length ? validate(graph, catalogue).errors : ['Add a samplesheet and some tools, or start from a template.']), [graph])
+  const errors = useMemo(() => (graph.nodes.length ? validate(graph, catalogue).errors : ['Add an input (samplesheet or public reads) and some tools, or start from a template.']), [graph])
   const code = useMemo(() => (preview && !errors.length ? generate(graph, catalogue, sources, testData).files['main.nf'] : ''), [graph, errors, preview])
   const record = useMemo(() => (errors.length ? undefined : tested[fingerprint(graph, catalogue, sources, testData)]), [graph, errors])
   const testedNote = record && `This exact code ran to completion (${record.tasks} tasks, ${record.date}, Nextflow ${record.nextflow}, -profile ${record.profile}) on small public data. The results were not checked for correctness.`
@@ -127,7 +129,7 @@ function Editor() {
 
   const add = useCallback((what: string, at?: { x: number; y: number }) => {
     setGraph((g) => {
-      const next = what === 'samples' ? model.addSamples(g, at) : what === 'reference' ? model.addReference(g, 'fasta', at) : model.addModule(g, what, at)
+      const next = what === 'samples' ? model.addSamples(g, at) : what === 'public' ? model.addPublic(g, at) : what === 'reference' ? model.addReference(g, 'fasta', at) : model.addModule(g, what, at)
       const added = next.nodes.find((n) => !g.nodes.some((o) => o.id === n.id))
       if (added) setSelected(added.id)
       return next
@@ -139,7 +141,7 @@ function Editor() {
     const box = canvas.current!.getBoundingClientRect()
     const centre = flow.screenToFlowPosition({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
     // 300 px holds all but the tallest tools
-    return model.freePlace(graph, catalogue, { x: centre.x - model.NODE_WIDTH / 2, y: centre.y - 60 }, what === 'samples' || what === 'reference' ? 90 : 300)
+    return model.freePlace(graph, catalogue, { x: centre.x - model.NODE_WIDTH / 2, y: centre.y - 60 }, ['samples', 'public', 'reference'].includes(what) ? 110 : 300)
   }
 
   const load = (next: Graph) => {
@@ -168,6 +170,9 @@ function Editor() {
       setMessage(`Could not open ${picked.name}: ${(error as Error).message}`)
     }
   }
+
+  // inputs of which a pipeline can have only one
+  const present = graph.nodes.flatMap((n) => (n.type === 'samples' || n.type === 'public' ? [n.type as string] : []))
 
   const drop = (event: DragEvent) => {
     const what = event.dataTransfer.getData(DRAG)
@@ -217,9 +222,9 @@ function Editor() {
         </button>
       </header>
 
-      <Palette hasSamples={graph.nodes.some((n) => n.type === 'samples')} onAdd={add} />
+      <Palette present={present} onAdd={add} />
       {finding && (
-        <Finder hasSamples={graph.nodes.some((n) => n.type === 'samples')} onAdd={(what) => add(what, middle(what))} onClose={() => setFinding(false)} />
+        <Finder present={present} onAdd={(what) => add(what, middle(what))} onClose={() => setFinding(false)} />
       )}
 
       <main ref={canvas} onDrop={drop} onDragOver={(e) => e.preventDefault()}>

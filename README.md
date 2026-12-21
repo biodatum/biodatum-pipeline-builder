@@ -15,7 +15,8 @@ node src/cli.ts templates/short_reads.json out/ # generate a project without the
 npm test                                        # unit tests
 npm run test:browser                            # build, then drive the editor in Chromium
 NXF=nextflow npm run test:stub                  # stub-run every template and test graph
-NXF=nextflow tests/realrun.sh <run dir>         # test profiles with real tools (mamba); records successful runs
+NXF=nextflow tests/realrun.sh <run dir>         # test profiles with real tools (PROFILE=mamba|conda); checks outputs (tests/check-outputs.ts); records successful runs
+tests/exportrun.sh <run dir> <template> <conda cache>   # runs the 'Export commands' shell script with real tools on the test data
 ```
 Node >= 22.18 (runs TypeScript directly); dependencies pinned in `package.json`. Nextflow >= 25.04. The generator itself has no dependencies.
 
@@ -40,8 +41,12 @@ Node >= 22.18 (runs TypeScript directly); dependencies pinned in `package.json`.
 - Browser test (Playwright, headless Chromium): the short-read pipeline built by clicking downloads 41 files identical to the command line; templates, argument check, delete, reload, rejected file, floating search, collapsible headings, code view, settings with methods text, command line and export, undo and open, panel width, and phone width pass; no console errors or external requests. Not tested: dragging from the tool list, dragging a connection, removing a connection, other browsers.
 - Stub runs pass for the 3 templates and 2 test graphs (two samples). Tool version commands are replaced by shims, so this checks wiring only.
 - `nextflow lint` on the generated projects: no errors (run before the file-naming changes).
-- Real runs, `-profile mamba`, data: nf-core/test-datasets @ 3583d74: `read_qc` (2 samples, one with long reads), `short_reads` (2 human samples), `assembly_qc` (1 bacterial sample). All tasks completed; MultiQC used every collected report. `assembly_qc` was last run before the naming changes, which do not touch its modules.
-- Outputs were only checked for plausibility, not for correctness. `-profile conda` and containers: not tested. Human-sized inputs: not tested (memory defaults unverified).
+- Real runs 2026-12-21, `-profile test,mamba`, Nextflow 25.04.6: `read_qc` (10 tasks), `assembly_qc` (4), `short_reads` (16) on nf-core/test-datasets @ 3583d74, and `public_variants` (11 tasks; HG002 chr20:10,000,000-10,200,000 fetched from the Genome in a Bottle bucket). All tasks completed; MultiQC used every collected report.
+- Output checks (`tests/check-outputs.ts`, run before a run is recorded): alignment counts, fastp reports and VCFs are plausible; for public data the calls are compared with the benchmark: 374 benchmark SNVs in the confident regions, 374 called, 374 shared (recall 1.000, precision 1.000; one region, 30x). The nf-core human test data align only about 2 % to their reference, so `short_reads` is a wiring test, not a variant-calling test: use `public_variants` for the latter.
+- `samtools flagstat` ran for real in `public_variants`: 41,552 reads, 99.8 % mapped.
+- `-profile test,conda` (fresh conda cache, `RECORD=0`): `assembly_qc` and `public_variants` pass, including the benchmark check. `read_qc` and `short_reads` were not run with conda. The generated projects have no container profile.
+- The "Export commands" script of `read_qc` ran to its end on the test data with the real tools (`tests/exportrun.sh`): 77 files, none empty. Not run for the other templates.
+- Not tested: human-sized inputs (memory defaults unverified); other regions of HG002; other operating systems.
 
 ## Found by the real runs
 - mamba 2 waits for confirmation when Nextflow builds an environment, so the run hangs; `export MAMBA_ALWAYS_YES=true` (written into generated READMEs). `conda.createOptions` is not applied to YAML environments in Nextflow 25.04.6.
@@ -72,6 +77,9 @@ Node >= 22.18 (runs TypeScript directly); dependencies pinned in `package.json`.
 - Memory: in the 2026-12-02 runs `yak count` (`-b 37`) peaked at 16.1 GB and Picard at 7.9 GB (4.5 GB with the test profile on 2026-12-03).
 - "✓ Tested" means: this exact code completed all tasks on that data. It does not mean the results are right, or that it works at real scale. The fingerprint covers everything that affects execution (not name, description, layout); any other change to steps, settings, step names or the generator shows "Not tested".
 - Records come only from `tests/realrun.sh`. 2026-12-03: the three templates ran with `-profile test,mamba` (Nextflow 25.04.6, mamba 2.6.2) and are recorded: `read_qc` 10, `assembly_qc` 4, `short_reads` 16 tasks, all completed; MultiQC used every collected report. `-profile conda`: not tested. After the test profile was added: 36 unit tests, browser test, type check and stub runs pass; `-profile test -stub-run` of the 3 templates downloaded the inputs and completed.
+
+## Public data input
+"Public reads (region)" fetches a region of HG002 (Genome in a Bottle) while the pipeline runs: reads, that chromosome's reference and the benchmark variants (`src/generator/public.ts`, modules in `modules/local/giab/`). Only listed datasets and plain region strings (autosomes, at most 2 Mb) are accepted, because they end up in commands. 2026-12-03: `templates/public_variants.json` ran with `-profile test,mamba` (10 tasks); on 440 benchmark variants of the default region none was missed or extra at 30x. Not checked for other regions.
 
 ## Rules
 - User-supplied text is restricted to safe characters before it enters generated code.
