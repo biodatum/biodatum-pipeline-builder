@@ -1,5 +1,9 @@
 {
   "nf-core/fastp": "https://learn.biodatum.io/tools/fastp/",
   "nf-core/bwa/mem": "https://learn.biodatum.io/tools/bwa-mem/",
-  "nf-core/gatk4/haplotypecaller": "https://learn.biodatum.io/tools/haplotypecaller/"
+  "nf-core/gatk4/haplotypecaller": "https://learn.biodatum.io/tools/haplotypecaller/",
+  "nf-core/yak/count": "https://learn.biodatum.io/tools/yak/",
+  "biodatum/yak/qv": "https://learn.biodatum.io/tools/yak/",
+  "biodatum/inspector": "https://learn.biodatum.io/tools/inspector/",
+  "biodatum/craq": "https://learn.biodatum.io/tools/craq/"
 }
