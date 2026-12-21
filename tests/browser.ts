@@ -231,7 +231,8 @@ try {
   await page.getByLabel('Start from a template').selectOption('short_reads')
   const linked = JSON.parse(readFileSync(join(root, 'catalogue', 'learn.json'), 'utf8'))
   await page.locator('[data-node=trim]').waitFor()
-  assert.equal(await page.locator('.step .learn').count(), 'nf-core/fastp' in linked ? 1 : 0, 'only tools listed in learn.json get the hat')
+  const shortReads: Graph = JSON.parse(readFileSync(join(root, 'templates', 'short_reads.json'), 'utf8'))
+  assert.equal(await page.locator('.step .learn').count(), shortReads.nodes.filter((n) => n.type === 'module' && n.module in linked).length, 'only tools listed in learn.json get the hat')
   console.log('PASS templates and rejected file')
 
   // floating search

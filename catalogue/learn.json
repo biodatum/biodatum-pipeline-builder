@@ -1,1 +1,5 @@
-{}
+{
+  "nf-core/fastp": "https://learn.biodatum.io/tools/fastp/",
+  "nf-core/bwa/mem": "https://learn.biodatum.io/tools/bwa-mem/",
+  "nf-core/gatk4/haplotypecaller": "https://learn.biodatum.io/tools/haplotypecaller/"
+}
