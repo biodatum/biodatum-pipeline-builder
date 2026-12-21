@@ -5,5 +5,13 @@
   "nf-core/yak/count": "https://learn.biodatum.io/tools/yak/",
   "biodatum/yak/qv": "https://learn.biodatum.io/tools/yak/",
   "biodatum/inspector": "https://learn.biodatum.io/tools/inspector/",
-  "biodatum/craq": "https://learn.biodatum.io/tools/craq/"
+  "biodatum/craq": "https://learn.biodatum.io/tools/craq/",
+  "nf-core/picard/markduplicates": "https://learn.biodatum.io/tools/markduplicates/",
+  "nf-core/mosdepth": "https://learn.biodatum.io/tools/mosdepth/",
+  "nf-core/multiqc": "https://learn.biodatum.io/tools/multiqc/",
+  "nf-core/bwa/index": "https://learn.biodatum.io/tools/bwa-mem/",
+  "nf-core/samtools/flagstat": "https://learn.biodatum.io/tools/bwa-mem/",
+  "nf-core/samtools/index": "https://learn.biodatum.io/tools/haplotypecaller/",
+  "nf-core/samtools/faidx": "https://learn.biodatum.io/tools/haplotypecaller/",
+  "nf-core/gatk4/createsequencedictionary": "https://learn.biodatum.io/tools/haplotypecaller/"
 }

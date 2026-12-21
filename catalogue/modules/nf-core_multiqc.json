@@ -41,7 +41,7 @@
     "report": "html"
   },
   "config": {
-    "args": "'--cl-config \\'fn_clean_exts: [\".gz\", \".fastq\", \".fq\", \"_fastqc\", \".fastp.json\", \".md.metrics\", \".metrics.txt\", \".mosdepth\", \"_NanoStats\"]\\' --cl-config \\'fn_clean_trim: []\\' {userArgs}'"
+    "args": "'--cl-config \\'fn_clean_exts: [\".gz\", \".fastq\", \".fq\", \"_fastqc\", \".fastp.json\", \".md.metrics\", \".metrics.txt\", \".mosdepth\", \".bam\", \".flagstat\", \"_NanoStats\"]\\' --cl-config \\'fn_clean_trim: []\\' {userArgs}'"
   },
   "version": "1.35",
   "methods": "Reports were combined with MultiQC v{version}.",

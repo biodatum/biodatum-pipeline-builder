@@ -10,7 +10,7 @@ type ModuleNode = Extract<GraphNode, { type: 'module' }>
 // What the generated pipeline gives each step with its default limits (8 CPUs, 30 GB).
 const CPUS = { single: 1, low: 2, medium: 6, high: 8 }
 export const MULTIQC_SETTINGS = [
-  `--cl-config 'fn_clean_exts: [".gz", ".fastq", ".fq", "_fastqc", ".fastp.json", ".md.metrics", ".metrics.txt", ".mosdepth", "_NanoStats"]'`,
+  `--cl-config 'fn_clean_exts: [".gz", ".fastq", ".fq", "_fastqc", ".fastp.json", ".md.metrics", ".metrics.txt", ".mosdepth", ".bam", ".flagstat", "_NanoStats"]'`,
   `--cl-config 'fn_clean_trim: []'`,
 ]
 
