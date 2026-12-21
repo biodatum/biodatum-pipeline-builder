@@ -27,7 +27,7 @@
     "qv": "table"
   },
   "version": "0.1",
-  "methods": "The consensus quality value (QV) of the assembly was estimated with yak v{version} from k-mers of independent short reads.",
+  "methods": "The consensus quality value (QV) of the assembly was estimated with yak v{version} (github.com/lh3/yak) from k-mers of independent short reads.",
   "options": [
     {
       "key": "min_length",

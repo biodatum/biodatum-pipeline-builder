@@ -6,7 +6,7 @@
   },
   "biodatum": {
     "url": "https://github.com/biodatum/nf-modules.git",
-    "commit": "95d73febc7ad546dc20862ad5c6fc6d71b801e79",
+    "commit": "64669b516bf193906968ad99e90adb73d4d6d690",
     "branch": "main"
   }
 }

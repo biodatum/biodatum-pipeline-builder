@@ -1,3 +1,6 @@
+// Methods: The reference sequence of the analysed chromosome was read directly from the Genome in a Bottle copy of the GRCh38 no-alt analysis set
+//   (GCA_000001405.15) with samtools faidx (samtools 1.25; Danecek et al. 2021, GigaScience 10:giab008; doi:10.1093/gigascience/giab008); only the
+//   requested chromosome was downloaded.
 // Command line:
 //   samtools faidx '<fasta.gz url>' <chromosome> > <chromosome>.fa
 process GIAB_REFERENCE {

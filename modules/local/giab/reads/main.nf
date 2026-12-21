@@ -1,3 +1,6 @@
+// Methods: Illumina read pairs of the Genome in a Bottle sample HG002 (about 60x, GRCh38; Zook et al. 2016, Scientific Data 3:160025; doi:10.1038/sdata.2016.25)
+//   overlapping the requested region were extracted from the remote alignment file with samtools 1.25 (Danecek et al. 2021, GigaScience 10:giab008;
+//   doi:10.1093/gigascience/giab008), optionally subsampled to a fraction of the reads with a fixed seed, name-collated and written as paired FASTQ files.
 // Command line:
 //   samtools view -b [--subsample <fraction> --subsample-seed <seed>] '<bam url>' <region> | samtools collate -u -O - tmp
 //       | samtools fastq -1 <sample>_R1.fastq.gz -2 <sample>_R2.fastq.gz -0 /dev/null -s /dev/null -n -

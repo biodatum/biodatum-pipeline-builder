@@ -1,3 +1,6 @@
+// Methods: The benchmark variants of HG002 (Genome in a Bottle v4.2.1, GRCh38; Wagner et al. 2022, Cell Genomics 2:100128; doi:10.1016/j.xgen.2022.100128) and
+//   the high-confidence regions of the same release were taken for the requested region with tabix and bgzip (htslib 1.25; Danecek et al. 2021,
+//   GigaScience 10:giab008; doi:10.1093/gigascience/giab008). Calls should be compared with the benchmark only inside the high-confidence regions.
 // Command line:
 //   tabix -h '<truth vcf url>' <region> | bgzip > <sample>.truth.vcf.gz
 //   tabix -p vcf <sample>.truth.vcf.gz

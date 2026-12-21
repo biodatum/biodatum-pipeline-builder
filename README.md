@@ -46,6 +46,7 @@ Node >= 22.18 (runs TypeScript directly); dependencies pinned in `package.json`.
 - `samtools flagstat` ran for real in `public_variants`: 41,552 reads, 99.8 % mapped.
 - `-profile test,conda` (fresh conda cache, `RECORD=0`): `assembly_qc` and `public_variants` pass, including the benchmark check. `read_qc` and `short_reads` were not run with conda. The generated projects have no container profile.
 - The "Export commands" script of `read_qc` ran to its end on the test data with the real tools (`tests/exportrun.sh`): 77 files, none empty. Not run for the other templates.
+- 2026-12-21 (later): pin of `biodatum/nf-modules` moved to 64669b5 (Methods paragraphs, CI fixes); `assembly_qc` and `public_variants` re-run with `-profile test,mamba` and re-recorded. `tests/methods-source.test.ts` checks that every maintained module (biodatum/*, local/*) has a `// Methods:` paragraph that names the catalogue version and whose DOIs also appear in the catalogue methods text. nf-core modules keep their methods text in the catalogue.
 - Not tested: human-sized inputs (memory defaults unverified); other regions of HG002; other operating systems.
 
 ## Found by the real runs

@@ -59,7 +59,7 @@
   },
   "userArgs": "args",
   "version": "1.0.9",
-  "methods": "Assembly quality was assessed from read clipping with CRAQ v{version}, using long and short reads.",
+  "methods": "Assembly quality was assessed from read clipping with CRAQ v{version} (github.com/JiaoLaboratory/CRAQ), using long and short reads.",
   "options": [
     {
       "key": "map",
