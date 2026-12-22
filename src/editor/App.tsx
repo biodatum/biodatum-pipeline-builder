@@ -24,7 +24,7 @@ import { Resizer, usePanelWidth } from './Resizer.tsx'
 const nodeTypes = { step: NodeView }
 const STORE = 'biodatum-pipeline-builder:graph'
 const SHORTCUT = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘F' : 'Ctrl+F'
-const TEMPLATE_NAMES: Record<string, string> = { short_reads: 'Short reads: variants', read_qc: 'Read QC: short and long', assembly_qc: 'Assembly QC' }
+const TEMPLATE_NAMES: Record<string, string> = { short_reads: 'Short reads: variants', read_qc: 'Read QC: short and long', assembly_qc: 'Assembly QC', public_variants: 'Public data: variants' }
 
 declare const __REVISION__: Revision
 
@@ -84,7 +84,7 @@ function Editor() {
   const flow = useReactFlow()
   const file = useRef<HTMLInputElement>(null)
 
-  const errors = useMemo(() => (graph.nodes.length ? validate(graph, catalogue).errors : ['Add an input (samplesheet or public reads) and some tools, or start from a template.']), [graph])
+  const errors = useMemo(() => (graph.nodes.length ? validate(graph, catalogue).errors : ['Add an input (samplesheet or public reads) and some tools, or start from a workflow.']), [graph])
   const code = useMemo(() => (preview && !errors.length ? generate(graph, catalogue, sources, testData).files['main.nf'] : ''), [graph, errors, preview])
   const record = useMemo(() => (errors.length ? undefined : tested[fingerprint(graph, catalogue, sources, testData)]), [graph, errors])
   const testedNote = record && `This exact code ran to completion (${record.tasks} tasks, ${record.date}, Nextflow ${record.nextflow}, -profile ${record.profile}) on small public data. The results were not checked for correctness.`
@@ -190,14 +190,14 @@ function Editor() {
         </div>
         {!errors.length && <span className={`pill${record ? ' tested' : ''}`} title={testedNote ?? 'This exact combination of steps and settings has not been run.'}>{record ? '✓ Tested' : 'Not tested'}</span>}
         <select
-          aria-label="Start from a template"
+          aria-label="Start from a workflow"
           value=""
           onChange={(e) => {
-            if (graph.nodes.length && !confirm('Replace the current pipeline with the template?')) return
+            if (graph.nodes.length && !confirm('Replace the current pipeline with the workflow?')) return
             load(model.parseGraph(templates[e.target.value], catalogue))
           }}
         >
-          <option value="" disabled>Start from a template…</option>
+          <option value="" disabled>Start from a workflow…</option>
           {Object.keys(templates).map((t) => <option key={t} value={t}>{TEMPLATE_NAMES[t] ?? t}</option>)}
         </select>
         <button type="button" onClick={() => setFinding(true)}>Find <kbd>{SHORTCUT}</kbd></button>

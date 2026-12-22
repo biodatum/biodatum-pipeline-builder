@@ -216,7 +216,7 @@ try {
 
   // templates, and a graph file that is not valid
   for (const name of ['short_reads', 'read_qc', 'assembly_qc']) {
-    await page.getByLabel('Start from a template').selectOption(name)
+    await page.getByLabel('Start from a workflow').selectOption(name)
     const recorded = JSON.parse(readFileSync(join(root, 'catalogue', 'tested.json'), 'utf8'))
     const print = fingerprint(JSON.parse(readFileSync(join(root, 'templates', `${name}.json`), 'utf8')), loadCatalogue(), loadSources(), loadTestData())
     await page.locator('.pill').getByText(print in recorded ? '✓ Tested' : 'Not tested', { exact: true }).waitFor()
@@ -228,7 +228,7 @@ try {
   assert.match(await page.locator('.toast').innerText(), /Could not open/)
   await page.getByText(/^Builder revision \d{4}-\d{2}-\d{2}/).waitFor()
   await page.locator('.pill.dev').waitFor()
-  await page.getByLabel('Start from a template').selectOption('short_reads')
+  await page.getByLabel('Start from a workflow').selectOption('short_reads')
   const linked = JSON.parse(readFileSync(join(root, 'catalogue', 'learn.json'), 'utf8'))
   await page.locator('[data-node=trim]').waitFor()
   const shortReads: Graph = JSON.parse(readFileSync(join(root, 'templates', 'short_reads.json'), 'utf8'))
@@ -308,7 +308,7 @@ try {
   console.log('PASS panel width')
 
   const phone = await open(390, 800)
-  await phone.getByLabel('Start from a template').selectOption('read_qc')
+  await phone.getByLabel('Start from a workflow').selectOption('read_qc')
   await phone.waitForTimeout(500)
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling on a phone')
   await phone.screenshot({ path: join(shots, '4-phone.png') })
