@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import * as model from '../src/editor/model.ts'
 import { chromium, type Page } from 'playwright-core'
 import { strFromU8, unzipSync } from 'fflate'
 import { assemble } from '../src/generator/assemble.ts'
@@ -315,6 +316,29 @@ try {
   console.log('PASS phone width')
 
   assert.deepEqual(errors, [])
+  // every tool of the catalogue fits in its box, also with the longer id a second copy gets
+  {
+    const catalogue = loadCatalogue()
+    let all = model.emptyGraph()
+    for (const id of Object.keys(catalogue)) all = model.addModule(model.addModule(all, id), id)
+    const wide = await open(1700, 1000)
+    await wide.evaluate((g) => localStorage.setItem('biodatum-pipeline-builder:graph', g), JSON.stringify(all))
+    await wide.reload()
+    await wide.locator('.step').first().waitFor()
+    const outside = await wide.locator('.step').evaluateAll((boxes) => boxes.flatMap((box) => {
+      const limit = box.getBoundingClientRect()
+      const over = [...box.querySelectorAll('header *, .port > span, .port > em, p')].some((e) => {
+        const r = e.getBoundingClientRect()
+        return r.right > limit.right + 0.5 || r.left < limit.left - 0.5
+      })
+      return over ? [box.getAttribute('data-node')] : []
+    }))
+    assert.equal(await wide.locator('.step').count(), all.nodes.length, 'every tool is on the canvas')
+    await wide.screenshot({ path: join(shots, '12-all-tools.png') })
+    assert.deepEqual(outside, [], 'text sticks out of these boxes')
+    await wide.close()
+    console.log('PASS every tool fits in its box')
+  }
   console.log('PASS no console errors, no external requests')
   // public data: build the variant-calling pipeline on a region and compare the download with the generator
   const publicGraph: Graph = JSON.parse(readFileSync(join(root, 'templates', 'public_variants.json'), 'utf8'))

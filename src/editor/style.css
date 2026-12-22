@@ -42,10 +42,11 @@ main { grid-area: main; position: relative; min-width: 0; min-height: 0; }
 .step { width: 230px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding-bottom: 0.4rem; box-shadow: 0 1px 3px rgb(12 27 36 / 8%); text-align: left; }
 .step.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .step.has-problem { border-style: dashed; border-color: var(--danger); }
-.step header { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0.75rem; border-bottom: 1px solid var(--line); border-radius: 10px 10px 0 0; }
+.step header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.5rem; padding: 0.45rem 0.75rem; border-bottom: 1px solid var(--line); border-radius: 10px 10px 0 0; }
+.step header strong { min-width: 0; overflow-wrap: anywhere; }
 .step header span { color: var(--muted); font-size: 0.75rem; }
 .step-samples header, .step-reference header { background: #e6f4f1; }
-.step header span { margin-left: auto; }
+.step header .tool { display: inline-flex; gap: 0.5rem; margin-left: auto; min-width: 0; }
 .step .learn { display: inline-flex; align-self: center; color: var(--accent); border-radius: 4px; }
 .step .learn:hover { background: var(--accent); color: #fff; }
 .step p { margin: 0.3rem 0.75rem; font-size: 0.75rem; color: var(--muted); }

@@ -46,8 +46,10 @@ export function NodeView({ id, data, selected }: NodeProps<ViewNode>) {
     <div className={`step step-${data.kind}${selected ? ' selected' : ''}${data.problems.length ? ' has-problem' : ''}`} data-node={id}>
       <header>
         <strong>{id}</strong>
-        <span>{data.title}</span>
-        {data.learn && <Learn url={data.learn} tool={data.title} />}
+        <span className="tool">
+          <span>{data.title}</span>
+          {data.learn && <Learn url={data.learn} tool={data.title} />}
+        </span>
       </header>
       {data.subtitle && <p>{data.subtitle}</p>}
       {data.inputs.map((p) => <Row key={`i-${p.name}`} port={p} side="in" node={id} />)}
