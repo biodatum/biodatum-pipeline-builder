@@ -72,8 +72,10 @@ A difference is explained and written down, or the manager is not released.
 ## 8. Not yet in place
 - The editor and `src/cli.ts` do not use `spec/`; only `src/cli-spec.ts` does.
 - No lock files in `spec/`; no test checks `tool.yml` against the schema.
-- The generated pipelines have run only with unpinned local tool versions on synthetic data (Nextflow and Snakemake 7.32.4), never
-  with environments built from `environment.yml`, and not with a current Snakemake.
-- No stub or real-run script for them, and no comparison script (section 5 was checked by hand on 2026-12-23).
+- One run with environments built from `environment.yml` (2026-12-23): public HG002 reads (chr20:10,000,000-10,200,000), paired-end,
+  Nextflow 25.04.6 with mamba and Snakemake 9.27.2 with conda 26.7.3. Trimmed reads, alignment records and MultiQC general statistics
+  were identical (`tests/compare.sh`). Package lists were the same except for `pip` in Snakemake's MultiQC environment.
+  Single-end and a tool used twice have run only with unpinned local versions on synthetic data.
+- No stub or real-run script for these generators; `tests/compare.sh` is run by hand.
 - Public data input, lane merging and scatter are not supported by these generators.
 - The browser download would have to keep `*.sh` executable for Nextflow.

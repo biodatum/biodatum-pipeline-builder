@@ -142,7 +142,7 @@ ${targets.map((t) => `        ${t},`).join('\n')}
 
 ${plan.steps.map((s) => rule(s, plan)).join('\n\n')}`
   const run = `snakemake --use-conda --cores 8 --config ${required.map((k) => `${k}=${k === 'input' ? 'samplesheet.csv' : '<path>'}`).join(' ')}`
-  const files: Record<string, string> = { Snakefile: snakefile, 'README.md': readme(plan, 'Snakemake', run) }
+  const files: Record<string, string> = { Snakefile: snakefile, 'README.md': readme(plan, 'Snakemake', run) + '\n## Requirements\nSnakemake with conda 24.7.1 or later (tested with Snakemake 9.27.2). Conda can be installed in the Snakemake environment.\n' }
   for (const tool of new Set(plan.steps.map((s) => s.tool))) {
     files[`tools/${tool.spec.id}/run.sh`] = tool.script
     files[`tools/${tool.spec.id}/environment.yml`] = tool.environment
