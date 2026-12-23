@@ -2,8 +2,8 @@
 
 2026-12-23, draft. Items marked **(proposed)** have not been decided. Why the design is as it is: `DECISIONS.md`.
 
-These rules apply to the manager-agnostic builder developed on `dev`. The generator on `main` still reads `catalogue/modules/` and copies
-nf-core and Biodatum modules; `README.md` describes that one. On `dev` the editor builds every project from `spec/`.
+The editor builds every project from `spec/`, for Nextflow and Snakemake. An older generator that copies nf-core and Biodatum modules
+(`src/generator/generate.ts`, `src/cli.ts`) is still in the repository; the editor no longer uses it for any tool.
 
 ## 1. Where things are
 | Path | Holds |

@@ -39,7 +39,7 @@ const CODE_STORE = 'biodatum-pipeline-builder:code-view'
 // room for the floating menu above the steps
 const FIT = { padding: { top: '80px', left: '60px', right: 0.05, bottom: 0.05 }, maxZoom: 1 } as const
 const SHORTCUT = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘F' : 'Ctrl+F'
-const TEMPLATE_NAMES: Record<string, string> = { trim_align: 'Trim and align: Nextflow or Snakemake', short_reads: 'Short reads: variants', read_qc: 'Read QC: short and long', assembly_qc: 'Assembly QC', public_variants: 'Public data: variants' }
+const TEMPLATE_NAMES: Record<string, string> = { trim_align: 'Trim and align', short_reads: 'Short reads: variants', read_qc: 'Read QC: short and long', assembly_qc: 'Assembly QC', public_variants: 'Public data: variants' }
 
 declare const __REVISION__: Revision
 
@@ -409,7 +409,7 @@ function Editor() {
             {__REVISION__.hash && <> · <a href={`${REPO}/commit/${__REVISION__.hash}`} target="_blank" rel="noopener noreferrer">{__REVISION__.hash}</a></>}
             {__REVISION__.modified && ' with uncommitted changes'}
           </p>
-          <p>Some tool commands follow nf-core/modules and Biodatum Bricks (MIT). Not affiliated with or endorsed by nf-core.</p>
+          <p>Some tool commands are based on those of nf-core/modules (MIT). Not affiliated with or endorsed by nf-core.</p>
           <p>
             {LINKS.map(([label, url]) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{label}</a>)}
           </p>
