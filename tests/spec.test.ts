@@ -129,3 +129,11 @@ test('the catalogue of the editor agrees with the tool definitions', () => {
     assert.deepEqual(built.spec.outputs.map((o) => o.id).filter((o) => o in shown.outputs).sort(), Object.keys(shown.outputs).sort(), `${module}: outputs`)
   }
 })
+
+test('a sample with only some of the files a step needs stops both managers at the start', () => {
+  const build = (manager: 'nextflow' | 'snakemake') => specProject(manager, template('assembly_qc'), loadResources(), { hash: '', date: '', modified: false })
+  const nf = build('nextflow')
+  assert.match(nf['main.nf'], /\[ row\.assembly, row\.long_reads \]\.any\(\) && !\[ row\.assembly, row\.long_reads \]\.every\(\).*step inspect needs assembly and long_reads/)
+  assert.match(build('snakemake').Snakefile, /step inspect needs assembly and long_reads/)
+  assert.match(nf['README.md'], /sample,fastq_1,fastq_2,long_reads,assembly\ns1,\/path\/s1_R1/)
+})

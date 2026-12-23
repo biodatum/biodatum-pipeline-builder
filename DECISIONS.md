@@ -30,3 +30,8 @@ Newest first within each section. A decision is changed by adding a new dated en
 - Where do glue steps and templates live, and what does `biodatum/workflows` hold when code is generated for several managers?
 - `biodatum/workflows` `DEVELOPMENT.md` tells developers to use the nf-core module where one exists, which no longer holds for the builder.
 - Further ideas for the builder, still to be discussed.
+
+## 2026-12-23: help in the page
+"How to run" says what to install and what to type, for the chosen workflow manager. The test and run sections are taken from the README
+of the project as it would be downloaded, so the page and the download cannot disagree. It opens by itself after a browser's first
+project download.

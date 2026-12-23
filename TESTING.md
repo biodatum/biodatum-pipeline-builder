@@ -1,6 +1,6 @@
 # User test plan
 
-Manual tests of the editor and of the pipelines it generates, done the way a user would. Written 2026-12-23 for the `dev` branch.
+Manual tests of the editor and of the pipelines it generates, done the way a user would. Written 2026-12-23.
 Automated tests are described in [DEVELOPMENT.md](DEVELOPMENT.md); this plan does not replace them.
 
 Mark each test **pass**, **fail** or **unclear** ("unclear" counts: if you had to guess what to do, that is a finding).
@@ -8,7 +8,7 @@ For a failure, note the test number, what you did, what you saw, the browser, an
 
 ## Setup
 
-- **Page:** `npm ci && npm run build && npx vite preview --host 127.0.0.1 --port 4173`, then open http://127.0.0.1:4173/ in a
+- **Page:** open https://builder.biodatum.io (or a local build: `npm ci && npm run build && npm run preview`) in a
   **private window** (so that no earlier settings are remembered).
 - **Engine tests:** Linux with Nextflow 25.04.6 and mamba 2.6.2, and Snakemake 9.27.2 with conda 24.7.1 or later. About 10 GB of free
   disk space (software environments are several GB) and network access.
@@ -19,6 +19,7 @@ For a failure, note the test number, what you did, what you saw, the browser, an
 
 | # | Task | You should see |
 |---|---|---|
+| A0 | Before reading further here, press **How to run** and try to get a test run going with only what it says. | You know what to install, what to type after downloading, and what your samplesheet must look like. Note where you had to guess. |
 | A1 | Look at the page without clicking anything. | A palette of steps, an empty canvas with a floating menu, a side panel. The code view is collapsed and something signals that it opens. |
 | A2 | Choose **Start from a workflow → Trim and align**. | Five connected steps, "Ready" in the side panel, "Not tested" in the header (no public test data has a BWA index). |
 | A3 | Open the code view, click the **align** step, then collapse the view again. | The code of the project, moved to the part for that step. |

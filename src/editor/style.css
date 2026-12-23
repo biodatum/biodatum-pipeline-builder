@@ -153,3 +153,11 @@ kbd { margin-left: 0.3rem; font-size: 0.7rem; color: var(--muted); border: 1px s
 .versions table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
 .versions th, .versions td { text-align: left; padding: 0.2rem 0.4rem 0.2rem 0; border-bottom: 1px solid var(--line); }
 .versions th { font-weight: 600; color: var(--muted); }
+
+dialog.help { width: min(720px, 94vw); max-height: 90vh; padding: 0; border: 1px solid #d1d5db; border-radius: 10px; color: inherit; }
+dialog.help::backdrop { background: rgb(0 0 0 / 40%); }
+dialog.help > div { padding: 18px 22px; line-height: 1.5; }
+dialog.help h2 { margin: 0 0 8px; }
+dialog.help h3 { margin: 18px 0 6px; }
+dialog.help pre { overflow-x: auto; margin: 6px 0; padding: 8px 10px; background: #f3f4f6; border-radius: 6px; font-size: 12px; user-select: all; }
+dialog.help .close { float: right; }

@@ -20,6 +20,7 @@ import { testedVersions } from '../generator/versions.ts'
 import { CodeView } from './CodeView.tsx'
 import { catalogue, learn, sources, templates, testData, tested, resources, tools } from './data.ts'
 import { downloadProject, save } from './download.ts'
+import { Help } from './Help.tsx'
 import { DownloadMenu } from './DownloadMenu.tsx'
 import { Finder } from './Finder.tsx'
 import { FloatingMenu } from './FloatingMenu.tsx'
@@ -39,6 +40,7 @@ const CODE_STORE = 'biodatum-pipeline-builder:code-view'
 // room for the floating menu above the steps
 const FIT = { padding: { top: '80px', left: '60px', right: 0.05, bottom: 0.05 }, maxZoom: 1 } as const
 const SHORTCUT = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘F' : 'Ctrl+F'
+const HELP_SEEN = 'biodatum-pipeline-builder.help-seen'
 const TEMPLATE_NAMES: Record<string, string> = { trim_align: 'Trim and align', short_reads: 'Short reads: variants', read_qc: 'Read QC: short and long', assembly_qc: 'Assembly QC', public_variants: 'Public data: variants' }
 
 declare const __REVISION__: Revision
@@ -100,6 +102,7 @@ function Editor() {
   const [jump, setJump] = useState(0)
   const [panelWidth, setPanelWidth] = usePanelWidth()
   const [finding, setFinding] = useState(false)
+  const [help, setHelp] = useState(false)
   const canvas = useRef<HTMLElement>(null)
   const flow = useReactFlow()
   const file = useRef<HTMLInputElement>(null)
@@ -131,6 +134,14 @@ function Editor() {
     return tested[projectFingerprint(specProject(manager, { ...graph, name: 'pipeline', description: '' }, resources, __REVISION__))]
   }, [graph, errors, spec, manager])
   const testedNote = record && `This exact code ran to completion (${record.tasks} tasks, ${record.date}, ${MANAGERS[record.manager]} ${record.version}, ${record.installer}, ${record.profile}) on small public data. The results were not checked for correctness.`
+
+  const readmeNow = () => ('files' in spec ? spec.files[manager]['README.md'] : null)
+  // after someone's first download, say what to do with it; later it is behind "How to run"
+  const helpOnce = () => {
+    if (localStorage.getItem(HELP_SEEN)) return
+    localStorage.setItem(HELP_SEEN, '1')
+    setHelp(true)
+  }
 
   useEffect(() => setNodes((previous) => toView(graph, errors, selected, previous)), [graph, errors, selected])
   useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify(graph)) } catch { /* not saved */ } }, [graph])
@@ -292,12 +303,15 @@ function Editor() {
           {Object.keys(templates).map((t) => <option key={t} value={t}>{TEMPLATE_NAMES[t] ?? t}</option>)}
         </select>
         <a className="button request" href={requestUrl()} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request Workflow</a>
+        <button type="button" onClick={() => setHelp(true)} title="What you need and what to type, before and after downloading">How to run</button>
         <DownloadMenu
           disabled={errors.length > 0}
-          onProject={() => downloadProject(graph, manager).catch((e) => setMessage(`Download failed: ${e.message}`))}
+          onProject={() => downloadProject(graph, manager).then(helpOnce).catch((e) => setMessage(`Download failed: ${e.message}`))}
           onCli={() => save(`${graph.name}.commands.sh`, addHeader('commands.sh', script(graph, tools)), 'text/x-shellscript')}
         />
       </header>
+
+      {help && <Help manager={manager} name={graph.name} readme={readmeNow()} issues={`${REPO}/issues/new`} onClose={() => setHelp(false)} />}
 
       <Palette present={present} onAdd={add} />
       {finding && (

@@ -1,6 +1,6 @@
 // Nextflow emitter: one module per tool, main.nf only includes and connects them.
 import type { TestSet } from './test.ts'
-import { headers, readme, type Plan, type Source, type Step, type Tool } from './plan.ts'
+import { headers, readme, together, type Plan, type Source, type Step, type Tool } from './plan.ts'
 import { testRows } from './test.ts'
 
 const quote = (s: string) => `'${s.replace(/[\\']/g, '\\$&')}'`
@@ -149,7 +149,10 @@ ch_samples = channel.fromPath(params.input, checkIfExists: true)
 ${plan.columns.length > 1
   ? `        if( !(${headers(plan).map((h) => `row.${h}`).join(' || ')}) ) { error "Samplesheet: \${row.sample} has no files" }${plan.columns.includes('reads') && plan.paired ? `\n        if( !row.fastq_1 != !row.fastq_2 ) { error "Samplesheet: \${row.sample} needs both fastq_1 and fastq_2" }` : ''}`
   : headers(plan).map((h) => `        if( !row.${h} ) { error "Samplesheet: \${row.sample} has no ${h}" }`).join('\n')}
-${plan.columns.includes('reads') && !plan.paired ? `        if( row.fastq_2 ) { error "Samplesheet: \${row.sample} has fastq_2, but this pipeline is single-end" }\n` : ''}        [ [ id: row.sample ], row ]
+${plan.columns.includes('reads') && !plan.paired ? `        if( row.fastq_2 ) { error "Samplesheet: \${row.sample} has fastq_2, but this pipeline is single-end" }\n` : ''}${together(plan).map((t) => {
+  const found = `[ ${t.columns.map((c) => `row.${c}`).join(', ')} ]`
+  return `        if( ${found}.any() && !${found}.every() ) { error "Samplesheet: \${row.sample}: step ${t.step} needs ${t.columns.join(' and ')}" }\n`
+}).join('')}        [ [ id: row.sample ], row ]
     }`)
     for (const column of plan.columns) {
       const files = column === 'reads'

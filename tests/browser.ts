@@ -31,8 +31,10 @@ const server = spawn(join(root, 'node_modules', '.bin', 'vite'), ['preview', '--
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? findChrome() })
 const errors: string[] = []
 
-async function open(width: number, height: number): Promise<Page> {
+async function open(width: number, height: number, firstVisit = false): Promise<Page> {
   const page = await browser.newPage({ viewport: { width, height }, acceptDownloads: true })
+  // the help opens after someone's first download and would cover the page in the other checks
+  if (!firstVisit) await page.addInitScript(() => localStorage.setItem('biodatum-pipeline-builder.help-seen', '1'))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('dialog', (d) => d.accept())
@@ -425,6 +427,34 @@ try {
     assert.deepEqual(outside, [], 'text sticks out of these boxes')
     await wide.close()
     console.log('PASS every tool fits in its box')
+  }
+  {
+    const novice = await open(1500, 950, true)
+    const help = novice.getByRole('dialog', { name: 'How to run your pipeline' })
+    await novice.getByRole('button', { name: 'How to run' }).click()
+    assert.match(await help.innerText(), /Miniforge[\s\S]*Choose or complete a pipeline/, 'help without a pipeline')
+    await help.getByRole('button', { name: 'Close' }).click()
+    await novice.getByLabel('Start from a workflow').selectOption('assembly_qc')
+    const [first] = await Promise.all([novice.waitForEvent('download'), menu(novice, 'Download Project')])
+    const readme = strFromU8(unzipSync(readFileSync(await first.path()))['assembly-qc/README.md'])
+    const shown = await help.innerText()
+    for (const line of ['nextflow run main.nf -profile test,mamba', 'nextflow run main.nf -profile conda --input samplesheet.csv', 'sample,fastq_1,fastq_2,long_reads,assembly']) {
+      assert.ok(shown.includes(line) && readme.includes(line), `the help and the README both show: ${line}`)
+    }
+    await novice.screenshot({ path: join(shots, '13-help.png') })
+    await novice.keyboard.press('Escape')
+    await help.waitFor({ state: 'hidden' })
+    await Promise.all([novice.waitForEvent('download'), menu(novice, 'Download Project')])
+    assert.equal(await help.count(), 0, 'the help opens by itself only once')
+    await novice.getByLabel('Workflow manager').selectOption('snakemake')
+    await novice.getByRole('button', { name: 'How to run' }).click()
+    assert.match(await help.innerText(), /snakemake=[0-9.]+ conda[\s\S]*snakemake --use-conda/, 'help for Snakemake')
+    await novice.setViewportSize({ width: 390, height: 800 })
+    const box = (await help.boundingBox())!
+    assert.ok(box.x >= 0 && box.x + box.width <= 390, 'the help fits on a phone')
+    await novice.screenshot({ path: join(shots, '14-help-phone.png') })
+    await novice.close()
+    console.log('PASS how to run')
   }
   console.log('PASS no console errors, no external requests')
   // public data: build the variant-calling pipeline on a region and compare the download with the generator

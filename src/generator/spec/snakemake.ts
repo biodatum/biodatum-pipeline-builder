@@ -1,5 +1,5 @@
 // Snakemake emitter: one rule per step, each running the tool's script in its own work folder.
-import { headers, readme, type Plan, type Source, type Step } from './plan.ts'
+import { headers, readme, together, type Plan, type Source, type Step } from './plan.ts'
 import { testRows, type TestSet } from './test.ts'
 
 const py = (s: string) => JSON.stringify(s) // a JSON string is also a valid Python string
@@ -124,9 +124,7 @@ ${plan.columns.includes('reads') && plan.paired ? `        if bool(row.get("fast
             row[column] = local(row.get(column), f"{name}/{column}", f"Samplesheet: {name}: missing file in column {column}")
 `
   // a step that needs several files of a sample stops the run if the sample has only some of them
-  const together = [...new Set(plan.steps.filter((s) => s.columns.length > 1).map((s) => JSON.stringify({ step: s.id, columns: s.columns.map((c) => (c === 'reads' ? 'fastq_1' : c)) })))]
-    .map((x) => JSON.parse(x) as { step: string; columns: string[] })
-  const partial = together.map((t) => `for name, row in SAMPLES.items():
+  const partial = together(plan).map((t) => `for name, row in SAMPLES.items():
     found = [bool(row.get(c)) for c in ${JSON.stringify(t.columns)}]
     if any(found) and not all(found):
         raise WorkflowError(f"Samplesheet: {name}: step ${t.step} needs ${t.columns.join(' and ')}")

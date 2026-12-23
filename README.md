@@ -41,7 +41,7 @@ Node >= 22.18. `VITE_LEARN_URL=http://localhost:4321 npm run dev` points the lea
 Design decisions: `DECISIONS.md`. Rules for adding tools and the current gaps: `DEVELOPMENT.md`. A test plan for users: `TESTING.md`.
 
 ## Checks on 2026-12-23
-- 65 unit tests and 17 browser checks pass; type check passes.
+- 66 unit tests and 18 browser checks pass; type check passes.
 - `read_qc`, `assembly_qc`, `short_reads` and `public_variants` completed their test profiles with Nextflow 25.04.6 (mamba 2.6.2) and
   Snakemake 9.27.2 (conda 26.7.3). `public_variants` found all 374 benchmark SNVs of its HG002 region and no others.
 - `trim_align` has no test (no public test set with a BWA index). It ran on HG002 reads with identical results from both managers.

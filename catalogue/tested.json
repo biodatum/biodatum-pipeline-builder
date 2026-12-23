@@ -53,15 +53,6 @@
     "profile": "--configfile test/config.yaml",
     "tasks": 23
   },
-  "66cf5ea1929682ad": {
-    "template": "assembly_qc",
-    "date": "2026-12-23",
-    "manager": "nextflow",
-    "version": "25.04.6",
-    "installer": "mamba 2.6.2",
-    "profile": "-profile test,mamba",
-    "tasks": 4
-  },
   "94ca186b1e97b2c9": {
     "template": "assembly_qc",
     "date": "2026-12-23",
@@ -70,5 +61,14 @@
     "installer": "conda 26.7.3",
     "profile": "--configfile test/config.yaml",
     "tasks": 13
+  },
+  "fd8975632ce84de9": {
+    "template": "assembly_qc",
+    "date": "2026-12-23",
+    "manager": "nextflow",
+    "version": "25.04.6",
+    "installer": "mamba 2.6.2",
+    "profile": "-profile test,mamba",
+    "tasks": 4
   }
 }
