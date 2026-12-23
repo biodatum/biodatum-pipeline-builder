@@ -1,14 +1,16 @@
-import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { generate } from '../src/generator/generate.ts'
-import { validate } from '../src/generator/validate.ts'
-import { loadCatalogue, loadSources, root } from '../src/load.ts'
+import { test } from 'node:test'
+import { specProject } from '../src/generator/spec/project.ts'
 import type { Graph } from '../src/generator/types.ts'
+import { validate } from '../src/generator/validate.ts'
+import { loadResources } from '../src/load-tools.ts'
+import { loadCatalogue, root } from '../src/load.ts'
 
 const catalogue = loadCatalogue()
-const sources = loadSources()
+const resources = loadResources()
+const build = (graph: Graph, manager: 'nextflow' | 'snakemake' = 'nextflow') => specProject(manager, graph, resources, { hash: '', date: '', modified: false })
 const template = (name: string): Graph => JSON.parse(readFileSync(join(root, 'templates', `${name}.json`), 'utf8'))
 const errorsAfter = (change: (g: Graph) => void) => {
   const graph = template('short_reads')
@@ -17,18 +19,13 @@ const errorsAfter = (change: (g: Graph) => void) => {
 }
 const node = (g: Graph, id: string) => g.nodes.find((n) => n.id === id) as any
 
-test('every template is valid and generates a project', () => {
+test('every template is valid and builds for both managers', () => {
   for (const file of readdirSync(join(root, 'templates'))) {
-    const project = generate(template(file.replace('.json', '')), catalogue, sources)
-    assert.ok(project.files['main.nf'].includes('workflow {'), file)
-    assert.ok(project.modules.length > 0, file)
+    const graph = template(file.replace('.json', ''))
+    assert.deepEqual(validate(graph, catalogue).errors, [], file)
+    assert.ok(build(graph)['main.nf'].includes('workflow {'), file)
+    assert.ok(build(graph, 'snakemake').Snakefile.includes('rule all:'), file)
   }
-})
-
-test('a module used twice is included under aliases', () => {
-  const main = generate(template('read_qc'), catalogue, sources).files['main.nf']
-  assert.match(main, /FASTQC as FASTQC_SHORT_QC/)
-  assert.match(main, /FASTQC as FASTQC_TRIMMED_QC/)
 })
 
 test('mismatched types are refused', () => {
@@ -57,24 +54,15 @@ test('user text cannot inject code', () => {
   assert.match(errorsAfter((g) => { node(g, 'trim').module = '__proto__' }), /unknown module/)
 })
 
+// the description is shown in texts about the project; it must not reach code
 test('a description cannot break out of generated code', () => {
   const graph = template('short_reads')
-  graph.description = "'; } println 'x"
-  const { files } = generate(graph, catalogue, sources)
-  for (const [path, content] of Object.entries(files)) {
-    if (path.endsWith('.nf') || path.endsWith('.config')) assert.ok(!content.includes(graph.description), path)
+  graph.description = "'; } println 'x\"\"\""
+  for (const manager of ['nextflow', 'snakemake'] as const) {
+    for (const [path, content] of Object.entries(build(graph, manager))) {
+      if (!/\.(nf|config|smk)$|Snakefile$/.test(path)) continue
+      // the last line of the main file stores the whole graph, encoded
+      assert.ok(!content.includes(graph.description), path)
+    }
   }
-})
-
-test('reference files are combined, not matched by id', () => {
-  const graph: Graph = JSON.parse(readFileSync(join(root, 'tests', 'graphs', 'ref_inputs.json'), 'utf8'))
-  const main = generate(graph, catalogue, sources).files['main.nf']
-  assert.match(main, /in_markdup_2 = ch_fasta\n\s+\.combine\(ch_fai\.map/)
-  assert.doesNotMatch(main, /ch_fasta\n\s+\.join/)
-})
-
-test('steps that share a module or fixed file names write distinct names', () => {
-  const config = generate(template('read_qc'), catalogue, sources).files['conf/modules.config']
-  for (const step of ['short_qc', 'trimmed_qc']) assert.ok(config.includes(`ext.prefix = { "\${meta.id}-${step}" }`), step)
-  for (const step of ['long_qc', 'filtered_qc']) assert.ok(config.includes(`--prefix \${meta.id}-${step}_`), step)
 })

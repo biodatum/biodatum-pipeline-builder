@@ -7,8 +7,7 @@ import { script } from '../generator/commands.ts'
 import { projectFingerprint } from '../generator/fingerprint.ts'
 import { extraArgs } from '../generator/options.ts'
 import type { Graph } from '../generator/types.ts'
-import { generate } from '../generator/generate.ts'
-import { REPO, type Revision } from '../generator/assemble.ts'
+import { REPO, type Revision } from '../generator/about.ts'
 import { validate } from '../generator/validate.ts'
 import { addHeader } from '../generator/disclaimer.ts'
 import { stripMarker } from '../generator/marker.ts'
@@ -18,7 +17,7 @@ import { toSpecGraph } from '../generator/spec/convert.ts'
 import { MAIN_FILE, MANAGERS, specProject, type Manager } from '../generator/spec/project.ts'
 import { testedVersions } from '../generator/versions.ts'
 import { CodeView } from './CodeView.tsx'
-import { catalogue, learn, sources, templates, testData, tested, resources, tools } from './data.ts'
+import { catalogue, learn, templates, tested, resources, tools } from './data.ts'
 import { downloadProject, save } from './download.ts'
 import { Help } from './Help.tsx'
 import { Loader } from './Loader.tsx'
@@ -134,7 +133,7 @@ function Editor() {
   const manager: Manager = 'files' in spec ? chosen : 'nextflow'
   const code = useMemo(() => {
     if (!preview || errors.length) return ''
-    return 'files' in spec ? stripMarker(spec.files[manager][MAIN_FILE[manager]]) : addHeader('main.nf', generate(graph, catalogue, sources, testData).files['main.nf'])
+    return 'files' in spec ? stripMarker(spec.files[manager][MAIN_FILE[manager]]) : ''
   }, [graph, errors, preview, spec, manager])
   const record = useMemo(() => {
     if (errors.length) return undefined
@@ -240,9 +239,7 @@ function Editor() {
   }
 
   /** The workflow file this version of the builder writes for a graph. */
-  const generated = (opened: Graph, by: Manager) => stripMarker('graph' in toSpecGraph(opened)
-    ? specProject(by, opened, resources, __REVISION__)[MAIN_FILE[by]]
-    : addHeader('main.nf', generate(opened, catalogue, sources, testData).files['main.nf']))
+  const generated = (opened: Graph, by: Manager) => stripMarker(specProject(by, opened, resources, __REVISION__)[MAIN_FILE[by]])
 
   const openFile = async (input: HTMLInputElement) => {
     const picked = input.files?.[0]
@@ -318,7 +315,9 @@ function Editor() {
         <button type="button" className="how" onClick={() => setHelp(true)} title="What you need and what to type, before and after downloading">How to run</button>
         <DownloadMenu
           disabled={errors.length > 0}
-          onProject={() => downloadProject(graph, manager).then(helpOnce).catch((e) => setMessage(`Download failed: ${e.message}`))}
+          onProject={() => {
+            try { downloadProject(graph, manager); helpOnce() } catch (e) { setMessage(`Download failed: ${(e as Error).message}`) }
+          }}
           onCli={() => save(`${graph.name}.commands.sh`, addHeader('commands.sh', script(graph, tools)), 'text/x-shellscript')}
         />
       </header>

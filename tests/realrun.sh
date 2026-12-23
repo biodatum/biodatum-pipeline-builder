@@ -24,7 +24,7 @@ for name in ${templates[@]}; do
         # trim_align needs a ready BWA index, which no public test data set provides
         if [[ $name == trim_align ]]; then echo "SKIP trim_align: no test data with a BWA index"; continue; fi
         out=$run/$name-$manager-$(date +%Y%m%d-%H%M%S)
-        node "$repo/src/cli-spec.ts" "$manager" "$repo/templates/$name.json" "$out" > /dev/null
+        node "$repo/src/cli.ts" "$manager" "$repo/templates/$name.json" "$out" > /dev/null
         # exactly what a user runs: the test of the generated project
         if [[ $manager == nextflow ]]; then
             version=$("$NXF" -version | grep -oE 'version [0-9.]+' | cut -d' ' -f2)

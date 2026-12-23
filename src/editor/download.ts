@@ -1,10 +1,8 @@
 import { strToU8, zipSync } from 'fflate'
 import type { Graph } from '../generator/types.ts'
-import { assemble, type ModuleFiles, type Revision } from '../generator/assemble.ts'
-import { generate } from '../generator/generate.ts'
+import type { Revision } from '../generator/about.ts'
 import { specProject, type Manager } from '../generator/spec/project.ts'
-import { toSpecGraph } from '../generator/spec/convert.ts'
-import { catalogue, sources, testData, resources } from './data.ts'
+import { resources } from './data.ts'
 
 declare const __REVISION__: Revision
 
@@ -25,8 +23,6 @@ function zip(name: string, project: Record<string, string>) {
 }
 
 /** Build the project in the browser and offer it as a zip file; nothing is sent anywhere. */
-export async function downloadProject(graph: Graph, manager: Manager) {
-  if ('graph' in toSpecGraph(graph)) return zip(graph.name, specProject(manager, graph, resources, __REVISION__))
-  const files = (await import('./generated/modules.json')).default as unknown as ModuleFiles
-  zip(graph.name, assemble(generate(graph, catalogue, sources, testData), files, __REVISION__))
+export function downloadProject(graph: Graph, manager: Manager) {
+  zip(graph.name, specProject(manager, graph, resources, __REVISION__))
 }

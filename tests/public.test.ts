@@ -2,14 +2,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { assemble } from '../src/generator/assemble.ts'
 import { script } from '../src/generator/commands.ts'
-import { generate } from '../src/generator/generate.ts'
-import { PUBLIC_MODULES, regionError } from '../src/generator/public.ts'
+import { specProject } from '../src/generator/spec/project.ts'
+import { regionError } from '../src/generator/public.ts'
 import type { Graph } from '../src/generator/types.ts'
 import { validate } from '../src/generator/validate.ts'
-import { loadCatalogue, loadModuleFiles, loadSources, loadTestData, root } from '../src/load.ts'
-import { loadTools } from '../src/load-tools.ts'
+import { loadCatalogue, root } from '../src/load.ts'
+import { loadResources, loadTools } from '../src/load-tools.ts'
 import { addPublic, emptyGraph, parseGraph } from '../src/editor/model.ts'
 
 const catalogue = loadCatalogue()
@@ -17,18 +16,14 @@ const tools = loadTools()
 const graph: Graph = JSON.parse(readFileSync(join(root, 'templates', 'public_variants.json'), 'utf8'))
 const publicNode = (change: object): Graph => ({ ...graph, nodes: graph.nodes.map((n) => (n.type === 'public' ? ({ ...n, ...change } as never) : n)) })
 
-test('a pipeline on public data needs no files and carries the local modules', () => {
-  const project = generate(graph, catalogue, loadSources(), loadTestData())
-  assert.deepEqual(project.modules.slice(0, 3), PUBLIC_MODULES)
-  assert.match(project.files['main.nf'], /GIAB_READS\(channel\.of\(\[ public_meta, 'https:\/\/giab\.s3\.amazonaws\.com\//)
-  assert.match(project.files['nextflow.config'], /region {5}= 'chr20:10000000-10200000'/)
-  assert.match(project.files['nextflow.config'], /test \{/)
-  assert.doesNotMatch(project.files['nextflow.config'], /params\.input/)
-  assert.equal(project.files['assets/test_samplesheet.csv'], undefined)
-  assert.match(project.files['README.md'], /nextflow run main\.nf -profile test,mamba/)
-  const files = assemble(project, loadModuleFiles(project.modules), { hash: '', date: '', modified: false })
-  for (const id of PUBLIC_MODULES) assert.ok(files[`modules/${id}/main.nf`] && files[`modules/${id}/environment.yml`])
-  assert.ok(files['modules/local/LICENSE'])
+test('a pipeline on public data needs no files', () => {
+  const files = specProject('nextflow', graph, loadResources(), { hash: '', date: '', modified: false })
+  assert.match(files['nextflow.config'], /region += 'chr20:10000000-10200000'/)
+  assert.match(files['nextflow.config'], /test \{/)
+  assert.doesNotMatch(files['nextflow.config'], /params\.input/)
+  assert.equal(files['assets/test_samplesheet.csv'], undefined)
+  assert.match(files['README.md'], /-profile test,mamba/)
+  assert.ok(Object.keys(files).some((path) => /^modules\/giab_/.test(path)))
 })
 
 test('only a plain, limited region and fraction are accepted: they end up in commands', () => {

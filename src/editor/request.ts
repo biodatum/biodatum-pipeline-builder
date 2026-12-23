@@ -1,5 +1,5 @@
 // A new GitHub issue with the questions already filled in. Nothing is sent from the builder itself.
-import { REPO } from '../generator/assemble.ts'
+import { REPO } from '../generator/about.ts'
 
 const BODY = `**This issue is public. Do not include sample names, patient information, file paths or any private data.**
 

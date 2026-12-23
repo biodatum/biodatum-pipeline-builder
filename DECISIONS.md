@@ -35,3 +35,8 @@ Newest first within each section. A decision is changed by adding a new dated en
 "How to run" says what to install and what to type, for the chosen workflow manager. The test and run sections are taken from the README
 of the project as it would be downloaded, so the page and the download cannot disagree. It opens by itself after a browser's first
 project download.
+
+## 2026-12-23: the old generator is removed
+All tools are built from `spec/`, so the generator that copied nf-core and Biodatum modules, its command line (`src/cli.ts` is now the
+`spec/` one), `modules/local/` and `npm run fetch` are gone. Methods paragraphs of the Biodatum Bricks that are not generated are no longer
+compared with the catalogue here.

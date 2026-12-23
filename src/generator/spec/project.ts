@@ -1,5 +1,5 @@
 // The downloadable project of the generators reading spec/tools; used by the editor and the tests.
-import { generatedBy, type Revision } from '../assemble.ts'
+import { generatedBy, type Revision } from '../about.ts'
 import { addDisclaimer } from '../disclaimer.ts'
 import { embedGraph } from '../marker.ts'
 import type { Graph, TestData } from '../types.ts'

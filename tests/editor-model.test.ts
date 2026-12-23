@@ -4,17 +4,19 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { highlight, section } from '../src/editor/code.ts'
 import * as model from '../src/editor/model.ts'
-import { generate } from '../src/generator/generate.ts'
-import { loadCatalogue, loadSources, root } from '../src/load.ts'
+import { specProject } from '../src/generator/spec/project.ts'
+import { loadResources } from '../src/load-tools.ts'
+import { loadCatalogue, root } from '../src/load.ts'
 import type { Graph } from '../src/generator/types.ts'
 
 const catalogue = loadCatalogue()
+const code = (graph: Graph) => specProject('nextflow', graph, loadResources(), { hash: '', date: '', modified: false })['main.nf']
 const template = (f: string) => JSON.parse(readFileSync(join(root, 'templates', f), 'utf8'))
 
 test('templates load into the editor and generate the same project', () => {
   for (const file of readdirSync(join(root, 'templates'))) {
     const loaded = model.parseGraph(template(file), catalogue)
-    assert.deepEqual(generate(loaded, catalogue, loadSources()).files, generate(template(file), catalogue, loadSources()).files, file)
+    assert.equal(code(loaded).split('\n// biodatum-pipeline')[0], code(template(file)).split('\n// biodatum-pipeline')[0], file)
     assert.equal(Object.keys(loaded.layout!).length, loaded.nodes.length)
   }
 })
@@ -71,14 +73,17 @@ test('a new step is placed where it covers no other step', () => {
 test('each node of every template has its section of main.nf', () => {
   for (const file of readdirSync(join(root, 'templates'))) {
     const graph = model.parseGraph(template(file), catalogue)
-    const code = generate(graph, catalogue, loadSources()).files['main.nf']
-    const lines = code.split('\n')
+    const text_ = code(graph)
+    const lines = text_.split('\n')
     for (const node of graph.nodes) {
-      const range = section(code, node)
+      const range = section(text_, node)
       assert.ok(range, `${file} ${node.id}`)
       const text = lines.slice(range[0], range[1] + 1).join('\n')
-      if (node.type === 'module') assert.ok(text.startsWith(`    // ${node.id}: ${node.module}`) && /\n    [A-Z0-9_]+\(/.test(text), `${file} ${node.id}`)
-      assert.ok(!text.includes('\n\n    // ') && !text.includes('tool versions'), `${file} ${node.id} stays within its part`)
+      if (node.type === 'module') assert.ok(text.startsWith(`    // ${node.id}: `) && /\n    [A-Z0-9_]+\(/.test(text), `${file} ${node.id}`)
+      // the public data node stands for several steps; the others for one part
+      if (node.type === 'public') assert.ok([...text.matchAll(/\n    \/\/ (\w+):/g)].every((m) => m[1].startsWith('public_')), `${file} only the fetching steps`)
+      else assert.ok(!text.includes('\n\n    // '), `${file} ${node.id} stays within its part`)
+      assert.ok(!text.includes('tool versions'), `${file} ${node.id} stays within its part`)
     }
   }
 })

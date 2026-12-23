@@ -15,10 +15,9 @@ results are right, or that it works at real scale. The page shows the tested Nex
 ## Use
 ```
 npm ci
-npm run fetch                                    # files of the old generator at the pinned commits -> .cache/
 npm run dev                                      # editor on http://localhost:5173
 npm run build                                    # static site in dist/ (npm run preview to serve it)
-node src/cli-spec.ts <nextflow|snakemake> <graph.json> <new directory>    # a project without the editor
+node src/cli.ts <nextflow|snakemake> <graph.json> <new directory>    # a project without the editor
 npm test                                         # unit tests
 npm run test:browser                             # build, then drive the editor in Chromium
 NXF=nextflow npm run test:stub                   # stub-run every template and test graph

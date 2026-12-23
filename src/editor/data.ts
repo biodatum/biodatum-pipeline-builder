@@ -1,8 +1,7 @@
-// Catalogue, sources and templates, bundled into the page at build time.
+// Catalogue, tools and templates, bundled into the page at build time.
 import type { TestRecord } from '../generator/fingerprint.ts'
-import type { Catalogue, Graph, ModuleSpec, Sources, TestData } from '../generator/types.ts'
+import type { Catalogue, Graph, ModuleSpec, TestData } from '../generator/types.ts'
 import learnJson from '../../catalogue/learn.json'
-import sourcesJson from '../../catalogue/sources.json'
 import testDataJson from '../../catalogue/testdata.json'
 import testedJson from '../../catalogue/tested.json'
 import type { Tools } from '../generator/spec/plan.ts'
@@ -11,7 +10,6 @@ import fetchJson from './generated/fetch.json'
 
 const specs = Object.values(import.meta.glob('../../catalogue/modules/*.json', { eager: true, import: 'default' })) as ModuleSpec[]
 export const catalogue: Catalogue = Object.fromEntries(specs.map((s) => [s.id, s]))
-export const sources: Sources = sourcesJson
 /** Tool definitions of spec/tools (written by scripts/bundle-modules.ts). */
 export const tools = toolsJson as unknown as Tools
 export const resources = { tools, testData: testDataJson as unknown as TestData, fetchEnvironment: fetchJson as string }

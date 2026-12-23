@@ -28,7 +28,14 @@ export function section(code: string, node: GraphNode): [number, number] | null 
     const blank = find((l) => l === '', start)
     return (blank < 0 ? lines.length : blank) - 1
   }
+  // public data is fetched by several steps named after the node: from the first of them to the end of the last
+  const fetching = (first: string, last: string): [number, number] | null => {
+    const start = find((l) => l.startsWith(first))
+    const end = lines.findLastIndex((l) => l.trim().startsWith(last))
+    return start < 0 ? null : [start, blockEnd(end)]
+  }
   if (lines.some((l) => l === 'rule all:')) {
+    if (node.type === 'public') return fetching(`rule ${node.id}_`, `rule versions_${node.id}_`)
     const begins = node.type === 'module' ? `rule ${node.id}:` : node.type === 'reference' ? 'for key in [' : 'SAMPLES = {}'
     const start = find((l) => l.startsWith(begins))
     return start < 0 ? null : [start, blockEnd(start)]
@@ -37,10 +44,7 @@ export function section(code: string, node: GraphNode): [number, number] | null 
     const start = find((l) => l.startsWith(`// ${node.id}: `))
     return start < 0 ? null : [start, blockEnd(start)]
   }
-  if (node.type === 'public') {
-    const start = find((l) => l.startsWith('// public data, fetched by region'))
-    return start < 0 ? null : [start, blockEnd(start)]
-  }
+  if (node.type === 'public') return fetching(`// ${node.id}_`, `// ${node.id}_`)
   if (node.type === 'reference') {
     const start = find((l) => l.startsWith(`if( !params.${node.param} )`))
     return start < 0 ? null : [start, blockEnd(start)]

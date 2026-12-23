@@ -1,6 +1,6 @@
 // Node only: the revision of the builder itself, from git. The editor gets it at build time (vite.config.ts).
 import { execSync } from 'node:child_process'
-import type { Revision } from './generator/assemble.ts'
+import type { Revision } from './generator/about.ts'
 
 const git = (args: string) => execSync(`git ${args}`, { cwd: import.meta.dirname, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
 

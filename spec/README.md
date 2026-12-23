@@ -1,6 +1,6 @@
 # Tool definitions (draft 1)
 
-Generate a project from them: `node src/cli-spec.ts <nextflow|snakemake> spec/examples/align.json <new directory>`.
+Generate a project from them: `node src/cli.ts <nextflow|snakemake> spec/examples/align.json <new directory>`.
 
 One folder per tool. The generators (Nextflow, Snakemake, ...) read it and only do the wiring.
 

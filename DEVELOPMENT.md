@@ -2,8 +2,7 @@
 
 2026-12-23, draft. Items marked **(proposed)** have not been decided. Why the design is as it is: `DECISIONS.md`.
 
-The editor builds every project from `spec/`, for Nextflow and Snakemake. An older generator that copies nf-core and Biodatum modules
-(`src/generator/generate.ts`, `src/cli.ts`) is still in the repository; the editor no longer uses it for any tool.
+The editor builds every project from `spec/`, for Nextflow and Snakemake.
 
 ## 1. Where things are
 | Path | Holds |
@@ -94,7 +93,6 @@ Tested with environments built from `environment.yml` (Nextflow 25.04.6 with mam
 Gaps:
 - "Trim and align" has no test (no public test set with a BWA index) and shows "Not tested".
 - The palette, settings and methods preview still read `catalogue/modules/`; a unit test checks that versions, settings and outputs agree.
-- The old generator (`generate.ts`, `src/cli.ts`) is no longer used by the editor for any tool, but is still in the repository and tests.
 - Compared with its projects, the new ones have no `nextflow_schema.json`, `modules.json` or example samplesheet.
 - One read layout per pipeline: a samplesheet cannot mix single-end and paired samples, which the old projects allowed.
 - No lock files in `spec/`; no test checks `tool.yml` against the schema.

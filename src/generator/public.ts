@@ -18,7 +18,6 @@ export const MAX_REGION = 2_000_000
 export const SEED = 7
 export const DEFAULTS = { dataset: 'HG002' as Dataset, region: 'chr20:10000000-10200000', fraction: 0.5 }
 /** Modules that ship with the builder (modules/local). */
-export const PUBLIC_MODULES = ['local/giab/reference', 'local/giab/reads', 'local/giab/truth']
 
 export const REGION = /^(chr(?:[1-9]|1[0-9]|2[0-2])):([1-9][0-9]{0,8})-([1-9][0-9]{0,8})$/
 

@@ -99,4 +99,3 @@ export interface TestData {
   sets: { id: string; label: string; samples: Record<string, string>[]; references: Record<string, string> }[]
 }
 
-export type Sources = Record<string, { url: string; commit: string; branch: string }>

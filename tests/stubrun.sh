@@ -26,44 +26,28 @@ mkdir genome.bwa_index
 touch genome.bwa_index/genome.amb
 
 failed=0
+# every template and test graph: Nextflow stub run, and a Snakemake dry run if SNAKEMAKE is set
 for template in ../../../templates/*.json ../../../tests/graphs/*.json; do
     name=$(basename "$template" .json)
-    node ../../../src/cli.ts "$template" "$work/$name" > /dev/null
-    extra=()
-    for param in fasta fai yak bwa_index; do
-        if grep -q "\"param\": \"$param\"" "$template"; then extra+=("--$param" "$work/data/genome.$param"); fi
-    done
-    if (cd "$work/$name" && PATH="$work/shims:$PATH" "$NXF" -q run main.nf -stub-run -ansi-log false \
-            --input "$work/data/samplesheet.csv" "${extra[@]}" --max_cpus 4 --max_memory '8.GB' \
-            -with-trace trace.txt > run.log 2>&1); then
-        echo "PASS $name: $(awk 'NR > 1' "$work/$name/trace.txt" | wc -l) tasks"
-    else
-        echo "FAIL $name (see $work/$name/run.log)"; failed=1
-    fi
-done
-
-# the generators reading spec/tools: Nextflow stub run, and a Snakemake dry run if SNAKEMAKE is set
-for template in ../../../templates/*.json; do
-    name=$(basename "$template" .json)
     extra=(); config=()
-    for param in fasta bwa_index; do
+    for param in fasta fai yak bwa_index; do
         if grep -q "\"param\": \"$param\"" "$template"; then extra+=("--$param" "$work/data/genome.$param"); config+=("$param=$work/data/genome.$param"); fi
     done
     grep -q '"type": "samples"' "$template" && { extra+=(--input "$work/data/samplesheet.csv"); config+=("input=$work/data/samplesheet.csv"); }
-    node ../../../src/cli-spec.ts nextflow "$template" "$work/$name-spec" > /dev/null
+    node ../../../src/cli.ts nextflow "$template" "$work/$name-spec" > /dev/null
     if (cd "$work/$name-spec" && PATH="$work/shims:$PATH" "$NXF" -q run main.nf -stub-run -ansi-log false \
             "${extra[@]}" --max_cpus 4 --max_memory '8.GB' -with-trace trace.txt > run.log 2>&1); then
-        echo "PASS $name (spec, nextflow): $(awk 'NR > 1' "$work/$name-spec/trace.txt" | wc -l) tasks"
+        echo "PASS $name (nextflow): $(awk 'NR > 1' "$work/$name-spec/trace.txt" | wc -l) tasks"
     else
-        echo "FAIL $name (spec, nextflow): $work/$name-spec/run.log"; failed=1
+        echo "FAIL $name (nextflow): $work/$name-spec/run.log"; failed=1
     fi
     [[ -n ${SNAKEMAKE:-} ]] || continue
-    node ../../../src/cli-spec.ts snakemake "$template" "$work/$name-smk" > /dev/null
+    node ../../../src/cli.ts snakemake "$template" "$work/$name-smk" > /dev/null
     args=(); (( ${#config[@]} == 0 )) || args=(--config "${config[@]}")
     if (cd "$work/$name-smk" && "$SNAKEMAKE" -n --cores 4 "${args[@]}" > run.log 2>&1); then
-        echo "PASS $name (spec, snakemake dry run): $(awk '$1 == "total" { print $2; exit }' "$work/$name-smk/run.log") jobs"
+        echo "PASS $name (snakemake dry run): $(awk '$1 == "total" { print $2; exit }' "$work/$name-smk/run.log") jobs"
     else
-        echo "FAIL $name (spec, snakemake): $work/$name-smk/run.log"; failed=1
+        echo "FAIL $name (snakemake): $work/$name-smk/run.log"; failed=1
     fi
 done
 exit $failed

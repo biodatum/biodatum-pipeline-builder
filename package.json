@@ -8,7 +8,6 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "fetch": "bash scripts/fetch-modules.sh",
     "bundle": "node scripts/bundle-modules.ts",
     "dev": "npm run bundle && vite",
     "build": "npm run bundle && tsc && vite build",

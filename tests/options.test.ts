@@ -2,12 +2,13 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { generate } from '../src/generator/generate.ts'
+import { specProject } from '../src/generator/spec/project.ts'
+import { loadResources } from '../src/load-tools.ts'
 import { argumentsOf, builderValue, methodsOf, usesDefaults, valueError } from '../src/generator/options.ts'
 import type { Graph, GraphNode } from '../src/generator/types.ts'
 import { SAFE_ARGS, validate } from '../src/generator/validate.ts'
 import * as model from '../src/editor/model.ts'
-import { loadCatalogue, loadSources, root } from '../src/load.ts'
+import { loadCatalogue, root } from '../src/load.ts'
 
 const catalogue = loadCatalogue()
 type ModuleNode = Extract<GraphNode, { type: 'module' }>
@@ -29,20 +30,6 @@ test('catalogue settings are well formed', () => {
       for (const other of o.onlyWith ?? []) assert.ok(options.some((x) => x.key === other), `${spec.id} ${o.key}`)
       if (o.says) assert.deepEqual(Object.keys(o.says).sort(), o.type === 'flag' ? ['false', 'true'] : [...o.choices!].sort())
     }
-  }
-})
-
-test('methods versions match the module environment files', () => {
-  for (const spec of Object.values(catalogue)) {
-    const [org, ...rest] = spec.id.split('/')
-    const file = join(root, '.cache', org, 'modules', org, ...rest, 'environment.yml')
-    assert.ok(existsSync(file), `${file} (run npm run fetch)`)
-    const environment = readFileSync(file, 'utf8')
-    const tool = ['gatk4/createsequencedictionary', 'gatk4/haplotypecaller'].includes(rest.join('/')) ? 'gatk4-lite'
-      : rest[0] === 'yak' ? 'yak' : rest[0] === 'picard' ? 'picard' : rest[0]
-    assert.ok(environment.includes(`::${tool}=${spec.version}\n`), `${spec.id}: ${tool} ${spec.version}`)
-    for (const [, name, version] of spec.methods.matchAll(/\b(samtools) v([\d.]*\d)/g))
-      if (!spec.methods.includes('{version}')) assert.ok(environment.includes(`::${name}=${version}\n`), `${spec.id}: ${name}`)
   }
 })
 
@@ -87,18 +74,20 @@ test('bad settings are refused', () => {
   assert.match(validate(graph, catalogue).errors.join('\n'), /while the bed input is connected/)
 })
 
-test('settings reach the configuration, also where the builder has its own arguments', () => {
+const settings = (graph: Graph) => specProject('nextflow', graph, loadResources(), { hash: '', date: '', modified: false })['conf/modules.config']
+
+test('settings reach the configuration', () => {
   const graph = template('short_reads.json')
   const set = (id: string, extra: Partial<ModuleNode>) => Object.assign(graph.nodes.find((n) => n.id === id)!, extra)
   set('trim', { options: { length_required: 50 } })
   set('align', { options: { mark_secondary: true } })
   set('report', { options: { flat: true } })
-  const config = generate(graph, catalogue, loadSources()).files['conf/modules.config']
+  const config = settings(graph)
   assert.ok(config.includes("ext.args = '--length_required 50'"))
-  assert.ok(config.includes('PL:ILLUMINA\' -M" }'), 'bwa mem keeps the read group')
-  assert.ok(config.includes('fn_clean_trim: []\\\' --flat\''), 'multiqc keeps its settings')
-  const plain = generate(template('short_reads.json'), catalogue, loadSources()).files['conf/modules.config']
-  assert.ok(plain.includes('PL:ILLUMINA\'" }') && plain.includes("fn_clean_trim: []\\''"), 'no stray spaces without settings')
+  assert.ok(config.includes("ext.args = '-M'"))
+  assert.ok(config.includes("ext.args = '--flat'"))
+  const plain = settings(template('short_reads.json'))
+  assert.doesNotMatch(plain, /ext\.args = '(-M|--flat)/)
 })
 
 test('methods text follows the settings and marks what the author must fill in', () => {
