@@ -67,6 +67,9 @@ A difference is explained and written down, or the manager is not released.
   manager offered.
 - Nothing is pushed or merged without review.
 
+`main.nf` and the `Snakefile` end with a `biodatum-pipeline:` comment line holding the graph, which "Open" reads. Edits made by hand to a
+generated file are never imported; the editor warns when the file differs from what it writes now.
+
 ## 7. Disclaimer
 Every file the builder hands out carries the disclaimer of `src/generator/disclaimer.ts` (no warranty, no responsibility of biodatum.io),
 as a comment header where the format allows it, and in `DISCLAIMER.md` for the whole project. A new kind of generated file must be

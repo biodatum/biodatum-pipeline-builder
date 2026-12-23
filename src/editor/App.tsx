@@ -11,6 +11,9 @@ import { generate } from '../generator/generate.ts'
 import { REPO, type Revision } from '../generator/assemble.ts'
 import { validate } from '../generator/validate.ts'
 import { addHeader } from '../generator/disclaimer.ts'
+import { stripMarker } from '../generator/marker.ts'
+import { readPipeline } from './importFile.ts'
+import { requestUrl } from './request.ts'
 import { toSpecGraph } from '../generator/spec/convert.ts'
 import { MAIN_FILE, MANAGERS, specProject, type Manager } from '../generator/spec/project.ts'
 import { testedVersions } from '../generator/versions.ts'
@@ -118,7 +121,7 @@ function Editor() {
   const manager: Manager = 'files' in spec ? chosen : 'nextflow'
   const code = useMemo(() => {
     if (!preview || errors.length) return ''
-    return 'files' in spec ? spec.files[manager][MAIN_FILE[manager]] : addHeader('main.nf', generate(graph, catalogue, sources, testData).files['main.nf'])
+    return 'files' in spec ? stripMarker(spec.files[manager][MAIN_FILE[manager]]) : addHeader('main.nf', generate(graph, catalogue, sources, testData).files['main.nf'])
   }, [graph, errors, preview, spec, manager])
   const record = useMemo(() => (errors.length || 'files' in spec ? undefined : tested[fingerprint(graph, catalogue, sources, testData)]), [graph, errors, spec])
   const testedNote = record && `This exact code ran to completion (${record.tasks} tasks, ${record.date}, Nextflow ${record.nextflow}, ${record.installer}, -profile ${record.profile}) on small public data. The results were not checked for correctness.`
@@ -194,16 +197,31 @@ function Editor() {
       ...(added.length ? [`This ${from} adds arguments to these steps. Open it only if you trust them:\n${added.join('\n')}`] : []),
       ...(graph.nodes.length ? ['It replaces the current pipeline.'] : []),
     ]
-    if (!questions.length || confirm(`${questions.join('\n\n')}\n\nOpen the ${from}?`)) load(opened)
+    if (questions.length && !confirm(`${questions.join('\n\n')}\n\nOpen the ${from}?`)) return null
+    load(opened)
+    return opened
   }
+
+  /** The workflow file this version of the builder writes for a graph. */
+  const generated = (opened: Graph, by: Manager) => stripMarker('graph' in toSpecGraph(opened)
+    ? specProject(by, opened, tools, __REVISION__)[MAIN_FILE[by]]
+    : addHeader('main.nf', generate(opened, catalogue, sources, testData).files['main.nf']))
 
   const openFile = async (input: HTMLInputElement) => {
     const picked = input.files?.[0]
     input.value = ''
     if (!picked) return
     try {
-      if (picked.size > 1_000_000) throw new Error('file too large')
-      accept(JSON.parse(await picked.text()), 'file')
+      if (picked.size > 20_000_000) throw new Error('file too large')
+      const { data, code: imported } = readPipeline(picked.name, new Uint8Array(await picked.arrayBuffer()))
+      const opened = accept(data, 'file')
+      if (!opened || !imported) return
+      setChosen(imported.manager)
+      let same = false
+      try {
+        same = generated(opened, imported.manager) === stripMarker(imported.text.replaceAll('\r\n', '\n'))
+      } catch { /* cannot be generated any more: reported as different */ }
+      if (!same) setMessage(`Opened the pipeline stored in ${picked.name}. Its ${MAIN_FILE[imported.manager]} differs from what the builder writes now: changes made by hand, or by another builder version, are NOT imported.`)
     } catch (error) {
       setMessage(`Could not open ${picked.name}: ${(error as Error).message}`)
     }
@@ -267,6 +285,7 @@ function Editor() {
           <option value="" disabled>Start from a workflow…</option>
           {Object.keys(templates).map((t) => <option key={t} value={t}>{TEMPLATE_NAMES[t] ?? t}</option>)}
         </select>
+        <a className="button" href={requestUrl()} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request</a>
         <button type="button" disabled={errors.length > 0} onClick={() => save(`${graph.name}.commands.sh`, addHeader('commands.sh', script(graph, catalogue)), 'text/x-shellscript')}>
           Export CLI
         </button>
@@ -306,8 +325,8 @@ function Editor() {
           <button type="button" className="icon" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><RedoIcon /></button>
           <button type="button" className="icon" onClick={() => load(model.arrange(graph, catalogue))} aria-label="Arrange" title="Arrange the steps"><ArrangeIcon /></button>
           <span className="divider" />
-          <button type="button" className="icon" onClick={() => file.current?.click()} aria-label="Open" title="Open a saved pipeline"><OpenIcon /></button>
-          <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => openFile(e.target)} />
+          <button type="button" className="icon" onClick={() => file.current?.click()} aria-label="Open" title="Open a saved pipeline, a downloaded project (.zip), its main.nf or Snakefile"><OpenIcon /></button>
+          <input ref={file} type="file" hidden onChange={(e) => openFile(e.target)} />
           <button type="button" className="icon" onClick={() => save(`${graph.name}.graph.json`, JSON.stringify(graph, null, 2) + '\n', 'application/json')} aria-label="Save" title="Save the pipeline to a file"><SaveIcon /></button>
           <button type="button" className="icon" onClick={share} disabled={!graph.nodes.length} aria-label="Share" title="Copy a link to this pipeline"><ShareIcon /></button>
           <button type="button" className="icon" onClick={() => (!graph.nodes.length || confirm('Remove all steps?')) && load(model.emptyGraph())} aria-label="Clear" title="Remove all steps"><ClearIcon /></button>
