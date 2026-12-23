@@ -289,12 +289,12 @@ function Editor() {
           <table>
             <thead><tr><th>Workflow manager</th><th>Built with</th><th>Date</th></tr></thead>
             <tbody>
-              {testedVersions.filter((v) => v.generator === 'editor').map((v) => (
-                <tr key={v.installer} title={v.covered}><td>{v.manager} {v.version}</td><td>{v.installer}</td><td>{v.date}</td></tr>
+              {testedVersions.map((v) => (
+                <tr key={`${v.generator} ${v.manager} ${v.installer}`} title={v.covered}><td>{v.manager} {v.version}{v.generator === 'command line' && ' *'}</td><td>{v.installer}</td><td>{v.date}</td></tr>
               ))}
             </tbody>
           </table>
-          <p className="muted">Test runs on small public data. Other versions may work but have not been tried.</p>
+          <p className="muted">Test runs on small public data. Other versions may work but have not been tried. * Run with the command-line generator, which this editor does not offer yet (it downloads Nextflow projects only). Snakemake needs conda 24.7.1 or later.</p>
         </section>
         <footer className="legal muted">
           <p><strong>In active development:</strong> tools, settings and generated code can change at any time. Check every pipeline before you rely on it.</p>
