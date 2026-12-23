@@ -402,6 +402,23 @@ try {
   await phone.locator('.download > button').click()
   const choices = (await phone.locator('.download .choices').boundingBox())!
   assert.ok(choices.x >= 0 && choices.x + choices.width <= 390, `the download menu fits on a phone: ${choices.x} ${choices.width}`)
+  // the header is two rows of two buttons, the floating menu a row of settings and a row of tools
+  for (const width of [360, 412]) {
+    const small = await open(width, 800)
+    await small.getByLabel('Start from a workflow').selectOption('assembly_qc')
+    const tops = (selector: string) => small.locator(selector).evaluateAll((all) => all.map((e) => {
+      const r = e.getBoundingClientRect()
+      return { middle: Math.round(r.top + r.height / 2), left: r.left, right: r.right }
+    }))
+    const rows = async (selector: string) => new Set((await tops(selector)).map((r) => r.middle)).size
+    assert.equal(await rows('.bar > select, .bar .download > button'), 1, `${width}: workflow and Download share a row`)
+    assert.equal(await rows('.bar > .how, .bar > .request'), 1, `${width}: How to run and Request Workflow share a row`)
+    assert.equal(await rows('.floating select'), 1, `${width}: the two settings share a row`)
+    assert.equal(await rows('.floating button'), 1, `${width}: the tools share a row`)
+    for (const r of await tops('.bar > *, .floating > select, .floating > button')) assert.ok(r.left >= 0 && r.right <= width, `${width}: inside the screen`)
+    await small.screenshot({ path: join(shots, `15-phone-${width}.png`) })
+    await small.close()
+  }
   console.log('PASS phone width')
 
   assert.deepEqual(errors, [])

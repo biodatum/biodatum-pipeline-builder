@@ -121,6 +121,24 @@ aside code { font-size: 0.75rem; overflow-wrap: anywhere; }
   .download { margin-left: auto; }
 }
 
+/* phones: fixed places instead of wrapping wherever the room runs out */
+@media (max-width: 560px) {
+  .bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .brand, .bar > .pill { grid-column: 1 / -1; justify-self: start; }
+  .bar > select { order: 1; min-width: 0; width: 100%; }
+  .bar > .download { order: 2; margin: 0; display: grid; }
+  .bar > .how { order: 3; }
+  .bar > .request { order: 4; text-align: center; }
+  .floating { width: calc(100% - 1rem); gap: 0.25rem; padding: 0.35rem; }
+  .floating .grip, .floating kbd { display: none; }
+  .floating select { flex: 1 1 40%; min-width: 0; }
+  .floating .divider { display: none; }
+  /* the first one ends the row of the two settings */
+  .floating select + .divider { display: block; flex-basis: 100%; height: 0; margin: 0; }
+  .floating button.icon { padding: 0.35rem 0.3rem; }
+  .floating button.find { flex: 1; min-width: 0; padding-inline: 0.3rem; }
+}
+
 kbd { margin-left: 0.3rem; font-size: 0.7rem; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 0.25rem; }
 .finder { width: min(32rem, calc(100vw - 2rem)); margin: 12vh auto auto; padding: 0; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 48px rgb(12 27 36 / 28%); color: var(--ink); }
 .finder::backdrop { background: rgb(12 27 36 / 25%); }

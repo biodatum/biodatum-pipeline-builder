@@ -14,6 +14,9 @@ git -C "$repo" diff HEAD --binary | git -C "$copy" apply --allow-empty
 [[ ! -d $repo/test_data ]] || cp -r "$repo/test_data" "$copy/"
 module=$(node "$builder/src/brick.ts" "$tool" "$copy"); module=${module#"$copy/"}
 cd "$copy"
+# a file that .gitignore hides would pass here and be missing for everyone else
+ignored=$(git ls-files -o -i --exclude-standard -- "$module")
+[[ -z $ignored ]] || { echo "ERROR: .gitignore of nf-modules hides files of the module:" >&2; echo "$ignored" >&2; exit 1; }
 export NFT_WORKDIR=$run/nf-test NXF_CONDA_CACHEDIR=${NXF_CONDA_CACHEDIR:-$run/conda} MAMBA_ALWAYS_YES=true
 # without a committed snapshot the first run makes it, and the second run has to repeat it
 ci=--ci

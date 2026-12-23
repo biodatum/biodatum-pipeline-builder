@@ -303,7 +303,7 @@ function Editor() {
           {Object.keys(templates).map((t) => <option key={t} value={t}>{TEMPLATE_NAMES[t] ?? t}</option>)}
         </select>
         <a className="button request" href={requestUrl()} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request Workflow</a>
-        <button type="button" onClick={() => setHelp(true)} title="What you need and what to type, before and after downloading">How to run</button>
+        <button type="button" className="how" onClick={() => setHelp(true)} title="What you need and what to type, before and after downloading">How to run</button>
         <DownloadMenu
           disabled={errors.length > 0}
           onProject={() => downloadProject(graph, manager).then(helpOnce).catch((e) => setMessage(`Download failed: ${e.message}`))}
@@ -343,7 +343,7 @@ function Editor() {
           <button type="button" className="icon" onClick={share} disabled={!graph.nodes.length} aria-label="Share" title="Share this pipeline/workflow"><ShareIcon /></button>
           <button type="button" className="icon" onClick={() => (!graph.nodes.length || confirm('Remove all steps?')) && load(model.emptyGraph())} aria-label="Clear" title="Remove all steps"><ClearIcon /></button>
           <span className="divider" />
-          <button type="button" onClick={() => setFinding(true)}>Find <kbd>{SHORTCUT}</kbd></button>
+          <button type="button" className="find" onClick={() => setFinding(true)}>Find <kbd>{SHORTCUT}</kbd></button>
         </FloatingMenu>
         <ReactFlow
           nodes={nodes}
