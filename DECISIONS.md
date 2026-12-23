@@ -6,6 +6,7 @@ Newest first within each section. A decision is changed by adding a new dated en
 
 | Date | Decision | Reason | Consequence |
 |---|---|---|---|
+| 2026-12-23 | Biodatum Bricks (`biodatum/nf-modules`) are fed from `spec/`: an export writes nf-core compatible, tested, ready-to-use modules, only for tools nf-core does not have. A brick works without the builder or a generated pipeline. Not built yet. | One source per tool, proven in the tested workflows. | Replaces the plan that new modules go to nf-modules first and from there into the builder. Bricks without a `spec/` tool stay hand-written. |
 | 2026-12-23 | "Open" takes a project `.zip` or a `.graph.json`, not a single `main.nf` or `Snakefile`. | A single script cannot be checked against its project, and offering it suggests that any pipeline can be opened. | Importing pipelines made elsewhere is not offered. |
 | 2026-12-23 | "Export CLI" and the command in the side panel come from each tool's `run.sh`. | A hand-written second copy of the commands could differ from what the pipelines run. | The exported script holds every step's script, so it is longer; `src/generator/commands.ts` has no per-tool code. |
 | 2026-12-23 | All tools and workflows of the editor are built from `spec/`, for both managers. The old generator stays in the repository until removing it is decided. | Asked for: migrate all tools and workflows. | Projects no longer contain nf-core or nf-modules copies. |
@@ -27,6 +28,5 @@ Newest first within each section. A decision is changed by adding a new dated en
 
 ## Open
 - Where do glue steps and templates live, and what does `biodatum/workflows` hold when code is generated for several managers?
-- What happens to `biodatum/nf-modules` once the builder no longer reads it?
 - `biodatum/workflows` `DEVELOPMENT.md` tells developers to use the nf-core module where one exists, which no longer holds for the builder.
 - Further ideas for the builder, still to be discussed.
