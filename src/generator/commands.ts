@@ -1,18 +1,11 @@
-// The commands of a pipeline as one would type them without Nextflow, for one sample.
-// Written by hand after the module scripts of the pinned versions; a module update means checking them again.
-import { argumentsOf } from './options.ts'
-import { DATASETS, SEED, chromosomeOf } from './public.ts'
-import type { Catalogue, Graph, GraphNode } from './types.ts'
-import { slotsOf } from './validate.ts'
+// The pipeline without a workflow manager: each tool's run.sh of spec/tools, called with the variables the pipelines set.
+import { toSpecGraph } from './spec/convert.ts'
+import { plan, type Plan, type Source, type Step, type Tools } from './spec/plan.ts'
+import type { Column, Graph, GraphNode } from './types.ts'
 
-type ModuleNode = Extract<GraphNode, { type: 'module' }>
-
-// What the generated pipeline gives each step with its default limits (8 CPUs, 30 GB).
-const CPUS = { single: 1, low: 2, medium: 6, high: 8 }
-export const MULTIQC_SETTINGS = [
-  `--cl-config 'fn_clean_exts: [".gz", ".fastq", ".fq", "_fastqc", ".fastp.json", ".md.metrics", ".metrics.txt", ".mosdepth", ".bam", ".flagstat", "_NanoStats"]'`,
-  `--cl-config 'fn_clean_trim: []'`,
-]
+// the default limits of the generated pipelines
+const MAX_THREADS = 8
+const MAX_MEMORY_GB = 30
 
 /** Nodes with every step after the steps that feed it. */
 export function inOrder(graph: Graph): GraphNode[] {
@@ -28,235 +21,267 @@ export function inOrder(graph: Graph): GraphNode[] {
   return out
 }
 
-interface Context {
-  /** Files that arrive at a port; empty if it is not connected. */
-  files: (port: string) => string[]
-  /** Files of a required port, or a visible gap if it is not connected. */
-  need: (port: string) => string[]
-  args: string
-  /** Name stem of the outputs; `usual` is the module's own when it is used only once. */
-  prefix: (usual?: string) => string
+export interface StepCommand {
+  /** Node of the editor graph. */
+  node: string
+  step: Step
+  /** The variables run.sh reads, as shell words. */
+  env: [string, string][]
 }
 
-interface Step { lines: string[]; outputs: Record<string, string[]> }
+const quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`
+const COLUMN_FILES: Record<Column, string> = { reads: 'READS', long_reads: 'LONG_READS', assembly: 'ASSEMBLY' }
+const prefixOf = (step: Step) => (step.perSample ? `\${SAMPLE}${step.suffix}` : step.id)
+const resultOf = (step: Step, name: string) => `"$OUT/${step.folder}/${name.replace('{prefix}', prefixOf(step))}"`
 
-/** One command, one option per line. */
-const command = (...words: (string | false | undefined)[]) => words.filter(Boolean).join(' \\\n    ')
-const quoted = (files: string[]) => files.map((f) => `"${f}"`).join(' ')
-const stem = (path: string) => path.replace(/\.(fa|fasta|fna)(\.gz)?$/, '')
-const flag = (name: string, files: string[]) => (files.length ? `${name} ${quoted(files)}` : '')
-
-const STEPS: Record<string, (c: Context) => Step> = {
-  'nf-core/fastp': ({ files, need, args, prefix }) => {
-    const p = prefix()
-    const [r1, r2] = need('reads')
-    if (!r2) { // a single file is treated as unpaired, as the module does
-      const single = `${p}.fastp.fastq.gz`
-      return {
-        lines: [command('fastp', `--in1 "${r1}"`, `--out1 ${single}`, `--json ${p}.fastp.json`, `--html ${p}.fastp.html`,
-          flag('--adapter_fasta', files('adapters')), `--thread ${CPUS.medium - 1}`, args, `2> ${p}.fastp.log`)],
-        outputs: { reads: [single], json: [`${p}.fastp.json`] },
-      }
-    }
-    const out = [`${p}_R1.fastp.fastq.gz`, `${p}_R2.fastp.fastq.gz`]
-    return {
-      lines: [command('fastp', `--in1 "${r1}"`, `--in2 "${r2}"`, `--out1 ${out[0]}`, `--out2 ${out[1]}`, `--json ${p}.fastp.json`, `--html ${p}.fastp.html`,
-        flag('--adapter_fasta', files('adapters')), `--thread ${CPUS.medium - 2}`, '--detect_adapter_for_pe', args, `2> ${p}.fastp.log`)],
-      outputs: { reads: out, json: [`${p}.fastp.json`] },
-    }
-  },
-  'nf-core/chopper': ({ need, args, prefix }) => {
-    const out = `${prefix('.chopper')}.fastq.gz`
-    return {
-      lines: [`pigz --decompress --stdout ${quoted(need('reads'))} \\\n    | ${['chopper', `--threads ${CPUS.medium}`, args].filter(Boolean).join(' ')} \\\n    | pigz --processes ${CPUS.medium} --stdout > ${out}`],
-      outputs: { fastq: [out] },
-    }
-  },
-  'nf-core/fastqc': ({ need, args, prefix }) => {
-    const p = prefix()
-    const names = need('reads').map((_, i) => `${p}_${i + 1}.gz`)
-    return {
-      // FastQC names its report after the input file, so the files get the sample name first
-      lines: [...need('reads').map((f, i) => `ln -sf "$(realpath "${f}")" ${names[i]}`), command('fastqc', args, `--threads ${CPUS.low}`, '--memory 6144', names.join(' '))],
-      outputs: { zip: names.map((n) => n.replace(/\.gz$/, '_fastqc.zip')) },
-    }
-  },
-  'nf-core/nanoplot': ({ need, args, prefix }) => {
-    const p = prefix()
-    return {
-      lines: [command('NanoPlot', `--prefix ${p}`, args, `-t ${CPUS.low}`, flag('--fastq', need('reads')))],
-      outputs: { txt: [`${p}NanoStats.txt`] },
-    }
-  },
-  'nf-core/bwa/index': ({ need }) => {
-    const [fasta] = need('fasta')
-    const index = `bwa/${stem(fasta.split('/').pop()!).replace(/^\$FASTA$/, 'genome')}`
-    return { lines: ['mkdir -p bwa', command('bwa index', `-p ${index}`, `"${fasta}"`)], outputs: { index: [index] } }
-  },
-  'nf-core/bwa/mem': ({ need, args, prefix }) => {
-    const out = `${prefix()}.bam`
-    const mem = command('bwa mem', `-R '${'@RG'}\\tID:'"$SAMPLE"'\\tSM:'"$SAMPLE"'\\tPL:ILLUMINA'`, args, `-t ${CPUS.high}`, need('index')[0], quoted(need('reads')))
-    return { lines: [`${mem} \\\n    | samtools sort --threads ${CPUS.high} -o ${out} -`], outputs: { bam: [out] } }
-  },
-  'nf-core/picard/markduplicates': ({ files, need, args, prefix }) => {
-    const p = prefix('.md')
-    return {
-      lines: [command('picard -Xmx24576M MarkDuplicates', args, flag('--INPUT', need('bam')), `--OUTPUT ${p}.bam`, flag('--REFERENCE_SEQUENCE', files('fasta')), `--METRICS_FILE ${p}.metrics.txt`)],
-      outputs: { bam: [`${p}.bam`], metrics: [`${p}.metrics.txt`] },
-    }
-  },
-  'nf-core/samtools/faidx': ({ need }) => {
-    const [fasta] = need('fasta')
-    return { lines: [`samtools faidx "${fasta}"`], outputs: { fai: [`${fasta}.fai`] } }
-  },
-  'nf-core/gatk4/createsequencedictionary': ({ need }) => {
-    const [fasta] = need('fasta')
-    const out = fasta === '$FASTA' ? '${FASTA%.*}.dict' : `${stem(fasta)}.dict`
-    return {
-      lines: [command('gatk --java-options "-Xmx4915M" CreateSequenceDictionary', `--REFERENCE "${fasta}"`, `--URI "${fasta}"`, '--TMP_DIR .')],
-      outputs: { dict: [out] },
-    }
-  },
-  'nf-core/samtools/index': ({ need }) => {
-    const [bam] = need('bam')
-    return { lines: [`samtools index -@ ${CPUS.low} "${bam}"`], outputs: { index: [`${bam}.bai`] } }
-  },
-  'nf-core/samtools/flagstat': ({ need, prefix }) => {
-    const out = `${prefix()}.flagstat`
-    return { lines: [`samtools flagstat --threads ${CPUS.single} "${need('bam')[0]}" > ${out}`], outputs: { flagstat: [out] } }
-  },
-  'nf-core/mosdepth': ({ files, need, args, prefix }) => {
-    const p = prefix()
-    return {
-      lines: [command('mosdepth', `--threads ${CPUS.medium}`, flag('--by', files('bed')), flag('--fasta', files('fasta')), args, p, `"${need('bam')[0]}"`)],
-      outputs: { summary_txt: [`${p}.mosdepth.summary.txt`], global_txt: [`${p}.mosdepth.global.dist.txt`] },
-    }
-  },
-  'nf-core/gatk4/haplotypecaller': ({ files, need, args, prefix }) => {
-    const out = `${prefix()}.vcf.gz`
-    return {
-      lines: [command('gatk --java-options "-Xmx9830M" HaplotypeCaller', flag('--input', need('bam')), `--output ${out}`, flag('--reference', need('fasta')),
-        `--native-pair-hmm-threads ${CPUS.low}`, flag('--dbsnp', files('dbsnp')), flag('--intervals', files('intervals')), flag('--dragstr-params-path', files('dragstr_model')), '--tmp-dir .', args)],
-      outputs: { vcf: [out], tbi: [`${out}.tbi`] },
-    }
-  },
-  'nf-core/multiqc': ({ files, need, args }) => ({
-    lines: [command('multiqc --force', ...MULTIQC_SETTINGS, args, ...files('config').map((f) => `--config "${f}"`),
-      ...files('logo').map((f) => `--cl-config 'custom_logo: "'"${f}"'"'`), flag('--replace-names', files('replace_names')),
-      flag('--sample-names', files('sample_names')), ...need('reports').map((f) => `"${f}"`))],
-    outputs: { report: ['multiqc_report.html'] },
-  }),
-  'nf-core/yak/count': ({ need, args, prefix }) => {
-    const out = `${prefix()}.yak`
-    const reads = quoted(need('reads'))
-    // for paired reads yak reads the data twice
-    return { lines: [command('yak count', args, `-t${CPUS.low}`, `-o ${out}`, `<(zcat ${reads}) <(zcat ${reads})`)], outputs: { yak: [out] } }
-  },
-  'biodatum/yak/qv': ({ need, args, prefix }) => {
-    const out = `${prefix()}.qv.txt`
-    return { lines: [command('yak qv', args, `-t ${CPUS.low}`, `"${need('yak')[0]}"`, `"${need('assembly')[0]}"`, `> ${out}`)], outputs: { qv: [out] } }
-  },
-  'biodatum/inspector': ({ need, args, prefix }) => {
-    // Nextflow keeps each step in its own folder; in one folder, tools that write a folder need distinct names
-    const p = `${prefix()}.inspector`
-    return {
-      lines: [command('inspector.py', `-c "${need('assembly')[0]}"`, `-r ${quoted(need('reads'))}`, '--datatype nanopore', args, `-t ${CPUS.high}`, `-o ${p}`)],
-      outputs: { summary: [`${p}/summary_statistics`], structural_errors: [`${p}/structural_error.bed`] },
-    }
-  },
-  'biodatum/craq': ({ need, args, prefix }) => {
-    const p = `${prefix()}.craq`
-    return {
-      // CRAQ needs an uncompressed assembly; gzip -f passes a file that is not compressed through
-      lines: [`gzip -cdf "${need('assembly')[0]}" > ${p}.assembly.fa`,
-        command('craq', `-g ${p}.assembly.fa`, `-sms "${need('long_reads').join(',')}"`, `-ngs "${need('short_reads').join(',')}"`, `-t ${CPUS.high}`, `-D ${p}`, args)],
-      outputs: { report: [`${p}/runAQI_out/out_final.Report`], regional: [`${p}/runAQI_out/out_regional.Report`] },
-    }
-  },
-}
-
-export const hasCommand = (module: string) => Object.hasOwn(STEPS, module)
-const PUBLIC_MODULE = 'public data (needs samtools and tabix)'
-
-export interface StepCommand { node: string; module: string; lines: string[] }
-
-const COLUMN_FILES: Record<string, string[]> = { reads: ['$READS_1', '$READS_2'], long_reads: ['$LONG_READS'], assembly: ['$ASSEMBLY'] }
-
-/** Commands of every step, in an order in which they can run. Missing inputs show as <name>. */
-export function commandsOf(graph: Graph, catalogue: Catalogue): StepCommand[] {
-  const made = new Map<string, string[]>() // "<node>.<output>" -> files
-  const uses = (module: string) => graph.nodes.filter((n) => n.type === 'module' && n.module === module).length
-  const out: StepCommand[] = []
-  for (const node of inOrder(graph)) {
-    if (node.type === 'samples') for (const c of node.columns) made.set(`${node.id}.${c}`, COLUMN_FILES[c])
-    else if (node.type === 'reference') made.set(`${node.id}.file`, [`$${node.param.toUpperCase()}`])
-    else if (node.type === 'public') {
-      const data = DATASETS[node.dataset]
-      const chromosome = chromosomeOf(node.region)
-      const subsample = node.fraction < 1 ? ` --subsample ${node.fraction} --subsample-seed ${SEED}` : ''
-      out.push({
-        node: node.id,
-        module: PUBLIC_MODULE,
-        lines: [
-          `samtools faidx '${data.fasta}' ${chromosome} > ${chromosome}.fa`,
-          `samtools view -b${subsample} '${data.bam}' '${node.region}' \\\n    | samtools collate -u -O - collate_tmp \\\n    | samtools fastq -1 \${SAMPLE}_R1.fastq.gz -2 \${SAMPLE}_R2.fastq.gz -0 /dev/null -s /dev/null -n -`,
-          `tabix -h '${data.truthVcf}' '${node.region}' | bgzip > \${SAMPLE}.truth.vcf.gz`,
-        ],
-      })
-      made.set(`${node.id}.reads`, ['${SAMPLE}_R1.fastq.gz', '${SAMPLE}_R2.fastq.gz'])
-      made.set(`${node.id}.reference`, [`${chromosome}.fa`])
-    }
-    else {
-      const step = commandOf(node, graph, catalogue, made, uses(node.module) > 1)
-      out.push({ node: node.id, module: node.module, lines: step.lines })
-      for (const [port, files] of Object.entries(step.outputs)) made.set(`${node.id}.${port}`, files)
-    }
+/** The files a source provides. */
+function filesOf(source: Source, planned: Plan): string[] {
+  if (source.kind === 'reference') return [`"$${source.param.toUpperCase()}"`]
+  if (source.kind === 'sample') {
+    const name = COLUMN_FILES[source.column]
+    return source.column !== 'reads' ? [`"$${name}"`] : planned.paired ? [`"$${name}_1"`, `"$${name}_2"`] : [`"$${name}_1"`]
   }
-  return out
+  const step = planned.steps.find((s) => s.id === source.step)!
+  return step.outputs.find((o) => o.id === source.output)!.names.map((n) => resultOf(step, n))
 }
 
-function commandOf(node: ModuleNode, graph: Graph, catalogue: Catalogue, made: Map<string, string[]>, repeated: boolean): Step {
-  const files = (port: string) => {
-    if (!slotsOf(catalogue, node.module).some((s) => s.port === port)) throw new Error(`${node.module} has no input "${port}"`)
-    return graph.edges.filter((e) => e.to === `${node.id}.${port}`).flatMap((e) => made.get(e.from) ?? [`<${e.from}>`])
+function variablesOf(step: Step, planned: Plan): [string, string][] {
+  const { resources, inputs } = step.tool.spec
+  const args = quote(step.args)
+    .replaceAll('{region}', `'"$REGION"'`)
+    .replaceAll('{chromosome}', `'"\${REGION%%:*}"'`)
+    .replaceAll('{keep_fraction}', `'"$KEEP_FRACTION"'`)
+  const env: [string, string][] = [
+    ['SAMPLE', step.perSample ? '"$SAMPLE"' : "''"],
+    ['PREFIX', `"${prefixOf(step)}"`],
+    ['THREADS', String(Math.min(resources.threads, MAX_THREADS))],
+    ['MEMORY_MB', String(Math.min(resources.memory_gb, MAX_MEMORY_GB) * 1000)],
+    ['ARGS', args],
+  ]
+  for (const input of inputs) {
+    const sources = step.inputs.find((i) => i.input.id === input.id)?.sources ?? []
+    const name = `IN_${input.id.toUpperCase()}`
+    const gap = input.optional ? [] : [`'<${step.id}.${input.id}>'`]
+    const files = sources.length ? sources.flatMap((s) => filesOf(s, planned)) : gap
+    if (input.files === 'many') env.push([name, `in/${input.id}`])
+    else if (input.files === 'reads') env.push([`${name}1`, files[0] ?? "''"], [`${name}2`, files[1] ?? "''"])
+    else env.push([name, files[0] ?? "''"])
   }
-  const need = (port: string) => {
-    const found = files(port)
-    // paired reads need two names even as a gap
-    return found.length ? found : port === 'reads' || port === 'short_reads' ? [`<${port}_1>`, `<${port}_2>`] : [`<${port}>`]
-  }
-  // the same naming as in the generated pipeline (conf/modules.config)
-  const prefix = (usual = '') =>
-    node.module === 'nf-core/nanoplot' ? `\${SAMPLE}-${node.id}_` : repeated ? `\${SAMPLE}-${node.id}` : `\${SAMPLE}${usual}`
-  return STEPS[node.module]({ files, need, prefix, args: argumentsOf(catalogue[node.module], node) })
+  return env
 }
 
-/** A shell script with all commands of the pipeline. */
-export function script(graph: Graph, catalogue: Catalogue): string {
-  const steps = commandsOf(graph, catalogue)
-  const variables: string[] = []
-  const samples = graph.nodes.find((n) => n.type === 'samples')
+function planOf(graph: Graph, tools: Tools): Plan {
+  const converted = toSpecGraph(graph)
+  if ('reason' in converted) throw new Error(converted.reason)
+  return plan(converted.graph, tools, true)
+}
+
+const commandsIn = (planned: Plan, graph: Graph): StepCommand[] => {
   const fetched = graph.nodes.find((n) => n.type === 'public')
-  if (steps.some((s) => s.lines.join().includes('SAMPLE'))) variables.push(`SAMPLE=${fetched?.type === 'public' ? fetched.dataset : 'sample1'}`)
-  if (samples?.type === 'samples') {
-    if (samples.columns.includes('reads')) variables.push('READS_1=/path/to/sample1_R1.fastq.gz', 'READS_2=/path/to/sample1_R2.fastq.gz')
-    if (samples.columns.includes('long_reads')) variables.push('LONG_READS=/path/to/sample1_long.fastq.gz')
-    if (samples.columns.includes('assembly')) variables.push('ASSEMBLY=/path/to/sample1.fasta.gz')
-  }
-  for (const n of graph.nodes) if (n.type === 'reference') variables.push(`${n.param.toUpperCase()}=/path/to/${n.param}`)
-  const versions = [...new Set(steps.filter((s) => s.module !== PUBLIC_MODULE).map((s) => `#   ${s.module.split('/').slice(1).join('/')} ${catalogue[s.module].version}`))]
+  return planned.steps.map((step) => ({
+    // the public data node stands for several steps
+    node: fetched && !graph.nodes.some((n) => n.id === step.id) ? fetched.id : step.id,
+    step,
+    env: variablesOf(step, planned),
+  }))
+}
+
+/** Every step, in an order in which they can run. A required input that is not connected shows as '<step.input>'. */
+export function commandsOf(graph: Graph, tools: Tools): StepCommand[] {
+  return commandsIn(planOf(graph, tools), graph)
+}
+
+/** What one step runs, for reading: its variables, then its script. */
+export function commandText({ step, env }: StepCommand): string {
+  const body = step.tool.script.replace(/^#!.*\n/, '').replace(/^set -euo pipefail\n/m, '')
+  const many = step.inputs.filter((i) => i.input.files === 'many')
+  const linked = many.flatMap(({ input, sources }) => [`# in/${input.id} holds: ${sources.length ? sources.map((s) => (s.kind === 'step' ? `${s.step}.${s.output}` : s.kind === 'sample' ? s.column : s.param)).join(', ') : 'nothing yet'}`])
+  const versions = Object.entries(step.tool.versions).map(([tool, version]) => `${tool} ${version}`).join(', ')
+  return [`# ${step.tool.spec.id}: ${versions}`, ...env.filter(([, value]) => value !== '"$SAMPLE"').map(([name, value]) => `${name}=${value}`), ...linked, '', body.trim()].join('\n')
+}
+
+/** Samplesheet column -> the array of the script that holds it, and the variable a step reads for one sample. */
+const SHEET: Record<string, { array: string; variable: string }> = {
+  fastq_1: { array: 'FASTQ_1', variable: 'READS_1' },
+  fastq_2: { array: 'FASTQ_2', variable: 'READS_2' },
+  long_reads: { array: 'LONG', variable: 'LONG_READS' },
+  assembly: { array: 'ASM', variable: 'ASSEMBLY' },
+}
+const arrayOf = (column: Column) => SHEET[column === 'reads' ? 'fastq_1' : column].array
+const indent = (lines: string[]) => lines.map((l) => `    ${l}`)
+
+/** The samples a step runs on, as a bash command that lists them. */
+const samplesOf = (columns: Column[]) => ['having', ...columns.map(arrayOf)].join(' ')
+
+/** The assignments of the current sample's files, for those the step reads. */
+function sampleFiles(sources: Source[], planned: Plan): string[] {
+  const columns = sources.flatMap((s) => (s.kind !== 'sample' ? [] : s.column === 'reads' ? (planned.paired ? ['fastq_1', 'fastq_2'] : ['fastq_1']) : [s.column]))
+  return [...new Set(columns)].map((c) => `${SHEET[c].variable}=\${${SHEET[c].array}[$SAMPLE]-}`)
+}
+
+/** An input with many files is collected from all samples before the step runs. */
+function collected(step: Step, planned: Plan): string[] {
+  return step.inputs.filter((i) => i.input.files === 'many').flatMap(({ input, sources }) => {
+    const list = `in_${input.id}`
+    return [`${list}=()`, ...sources.flatMap((source) => {
+      const add = `${list}+=(${filesOf(source, planned).join(' ')})`
+      const from = source.kind === 'step' ? planned.steps.find((s) => s.id === source.step)! : undefined
+      const columns = from ? (from.perSample ? from.columns : null) : source.kind === 'sample' ? [source.column] : null
+      return columns ? [`for SAMPLE in $(${samplesOf(columns)}); do`, ...indent([...sampleFiles([source], planned), add]), 'done'] : [add]
+    })]
+  })
+}
+
+function block({ step, env }: StepCommand, planned: Plan): string {
+  const work = step.perSample ? `"work/${step.id}/$SAMPLE"` : `work/${step.id}`
+  const stage = step.inputs.filter((i) => i.input.files === 'many').map(({ input }) =>
+    `n=0; for f in "\${in_${input.id}[@]}"; do n=$((n+1)); mkdir -p ${work}/in/${input.id}/$n; ln -s "$f" ${work}/in/${input.id}/$n/; done`)
+  const made = step.outputs.flatMap((o) => o.names.map((n) => `mv ${work}/"${n.replace('{prefix}', prefixOf(step))}" results/${step.folder}/`))
+  // files that only some settings produce are kept if they are there; the rest of the name stays a pattern
+  const extra = (step.tool.spec.extra_files ?? []).map((n) =>
+    `for f in ${work}/${n.replace('{prefix}', `"${prefixOf(step)}"`)}; do [[ ! -e $f ]] || mv "$f" results/${step.folder}/; done`)
+  const run = [
+    `mkdir -p ${work} results/${step.folder}`,
+    ...stage,
+    `cat > ${work}/run.sh <<'END_OF_STEP'`,
+    step.tool.script.trimEnd(),
+    'END_OF_STEP',
+    `(cd ${work} && env ${env.map(([name, value]) => `${name}=${value}`).join(' \\\n    ')} \\\n    bash run.sh)`,
+    ...made,
+    ...extra,
+  ]
+  // the lines of a heredoc stay where they are, so the loop is not indented
+  const body = step.perSample
+    ? [`for SAMPLE in $(${samplesOf(step.columns)}); do`, `echo "== ${step.id}: $SAMPLE"`, ...sampleFiles(step.inputs.flatMap((i) => (i.input.files === 'many' ? [] : i.sources)), planned), ...run, 'done']
+    : [`echo "== ${step.id}"`, ...run]
+  return [`# ---- ${step.id}: ${step.tool.spec.id}`, ...collected(step, planned), ...body].join('\n')
+}
+
+/** File names a folder may hold, when the pipeline reads one kind of file. */
+function fromFolder(planned: Plan): string | null {
+  if (planned.columns.length !== 1) return null
+  const [column] = planned.columns
+  const pairs = column === 'reads' && planned.paired
+  const endings = column === 'assembly' ? ['.fasta.gz', '.fa.gz', '.fasta', '.fa'] : ['.fastq.gz', '.fq.gz']
+  const pattern = pairs ? '<sample>_R1.fastq.gz and <sample>_R2.fastq.gz' : `<sample>${endings[0]}`
+  const take = pairs
+    ? `        case $name in
+            *_R1.fastq.gz) sample=\${name%_R1.fastq.gz}; add "$sample"; FASTQ_1[$sample]=$file
+                [[ -e $INPUT/\${sample}_R2.fastq.gz ]] || stop "$name has no \${sample}_R2.fastq.gz"
+                FASTQ_2[$sample]=$INPUT/\${sample}_R2.fastq.gz ;;
+            *_R2.fastq.gz) [[ -e $INPUT/\${name%_R2.fastq.gz}_R1.fastq.gz ]] || stop "$name has no _R1 file" ;;
+            *.fastq.gz|*.fq.gz) stop "$name is not named ${pattern}: rename it or use a samplesheet" ;;
+        esac`
+    : `        case $name in
+${column === 'reads' ? `            *_R2.fastq.gz) stop "$name looks like the second file of a pair, but this pipeline is single-end" ;;\n` : ''}${endings.map((e) => `            *${e}) sample=\${name%${e}}; add "$sample"; ${arrayOf(column)}[$sample]=$file ;;`).join('\n')}
+        esac`
+  return `# a folder: files named ${pattern}
+    for file in "$INPUT"/*; do
+        name=\${file##*/}
+${take}
+    done`
+}
+
+/** Reads the samples from a folder or a samplesheet, with the checks of the generated pipelines. */
+function readSamples(planned: Plan): string {
+  const columns = planned.columns.flatMap((c) => (c === 'reads' ? (planned.paired ? ['fastq_1', 'fastq_2'] : ['fastq_1']) : [c]))
+  const folder = fromFolder(planned)
+  // a step that needs several files of a sample stops the run if the sample has only some of them
+  const together = [...new Set(planned.steps.filter((s) => s.columns.length > 1).map((s) => `${s.id} ${s.columns.map(arrayOf).join(' ')}`))]
+  return `
+add() {
+    [[ $1 =~ ^[A-Za-z0-9._-]+$ ]] || stop "invalid sample name: '$1'"
+    [[ -z \${SEEN[$1]-} ]] || stop "sample '$1' appears twice"
+    SEEN[$1]=1; SAMPLES+=("$1")
+}
+# the steps run in other folders, so paths are made absolute
+absolute() { [[ -f $1 ]] || stop "file not found: $1"; realpath "$1"; }
+
+if [[ -d $INPUT ]]; then
+    ${folder ? `INPUT=$(realpath "$INPUT")\n    ${folder}` : 'stop "this pipeline reads several kinds of files: give a samplesheet"'}
+else
+    [[ -f $INPUT ]] || stop "not found: $INPUT"
+    header=
+    while IFS= read -r line || [[ -n $line ]]; do
+        line=\${line//[$' \\t\\r']/}
+        [[ -n $line ]] || continue
+        IFS=, read -r -a cells <<< "$line"
+        if [[ -z $header ]]; then header=1; names=("\${cells[@]}"); continue; fi
+        row=()
+        for i in "\${!names[@]}"; do row[\${names[i]}]=\${cells[i]-}; done
+        sample=\${row[sample]-}; add "$sample"
+        found=
+${columns.map((c) => `        if [[ -n \${row[${c}]-} ]]; then ${SHEET[c].array}[$sample]=$(absolute "\${row[${c}]}"); found=1; fi`).join('\n')}
+${planned.columns.length === 1 ? columns.map((c) => `        [[ -n \${row[${c}]-} ]] || stop "$sample has no ${c}"`).join('\n') : `        [[ -n $found ]] || stop "$sample has no files"`}
+${planned.columns.includes('reads') && planned.paired && planned.columns.length > 1 ? `        [[ -z \${FASTQ_1[$sample]-} && -z \${FASTQ_2[$sample]-} || -n \${FASTQ_1[$sample]-} && -n \${FASTQ_2[$sample]-} ]] || stop "$sample needs both fastq_1 and fastq_2"\n` : ''}${planned.columns.includes('reads') && !planned.paired ? `        [[ -z \${row[fastq_2]-} ]] || stop "$sample has fastq_2, but this pipeline is single-end"\n` : ''}    done < "$INPUT"
+fi
+(( \${#SAMPLES[@]} )) || stop "no samples in $INPUT"
+${together.map((t) => {
+    const [step, ...arrays] = t.split(' ')
+    return `for s in "\${SAMPLES[@]}"; do
+    n=0; for a in ${arrays.join(' ')}; do key="$a[$s]"; [[ -z \${!key-} ]] || n=$((n+1)); done
+    (( n == 0 || n == ${arrays.length} )) || stop "$s: step ${step} needs ${arrays.length} kinds of files"
+done\n`
+  }).join('')}`
+}
+
+/** A shell script that runs the whole pipeline, one step after the other. */
+export function script(graph: Graph, tools: Tools): string {
+  const planned = planOf(graph, tools)
+  const steps = commandsIn(planned, graph)
+  const input = planned.columns.length > 0
+  const references = planned.references.map((r) => r.param.toUpperCase())
+  const variables = [
+    ...(input ? [`INPUT=\${1:-/path/to/${fromFolder(planned) ? 'folder_or_samplesheet.csv' : 'samplesheet.csv'}}`] : []),
+    ...planned.references.map((r) => `${r.param.toUpperCase()}=/path/to/${r.param}`),
+    ...planned.params.map((p) => `${p.name.toUpperCase()}=${quote(p.value)}`),
+  ]
+  const used = [...new Set(planned.steps.map((s) => s.tool))]
+  const versions = used.map((t) => `#   ${t.spec.id}: ${Object.entries(t.versions).map(([name, v]) => `${name} ${v}`).join(', ')}`)
+  const sheet = planned.columns.flatMap((c) => (c === 'reads' ? (planned.paired ? ['fastq_1', 'fastq_2'] : ['fastq_1']) : [c]))
+  const folder = fromFolder(planned)
+  const usage = input
+    ? `# Usage: bash ${graph.name}.commands.sh <${folder ? 'folder or ' : ''}samplesheet.csv>
+# Samplesheet columns: sample,${sheet.join(',')}
+${folder ? `${folder.split('\n')[0].replace('# a folder:', '# Or a folder with')}\n` : ''}`
+    : `# Usage: bash ${graph.name}.commands.sh\n`
+  const references_ = references.length
+    ? `\nfor v in ${references.join(' ')}; do
+    [[ -e \${!v} ]] || stop "not found: $v=\${!v}"
+    printf -v "$v" '%s' "$(realpath "\${!v}")"
+done\n`
+    : ''
   return `#!/usr/bin/env bash
-# ${graph.name}: the commands of the pipeline for one sample, written out by the Biodatum pipeline builder.
-# Edit the variables below. Paired-end short reads are assumed. Run it in an empty folder.
-# Threads and memory are those of the generated pipeline with 8 CPUs and 30 GB.
-# Written from the module scripts; the tested form is the Nextflow project, so check these before use.
+# ${graph.name}: the pipeline without a workflow manager, written by the Biodatum pipeline builder.
+# Each step runs the same script, with the same settings, as in the Nextflow and Snakemake projects,
+# one after the other. ${planned.columns.includes('reads') ? `Short reads are ${planned.paired ? 'paired-end' : 'single-end'}. ` : ''}Run it in an empty folder; results go to results/.
 #
-# Versions (install them yourself):
-${[...(fetched ? ['#   samtools and tabix (htslib) 1.25, for the public data'] : []), ...versions].join('\n')}
+${usage}${references.length ? '# Edit the reference files below first.\n' : ''}# Threads and memory are those of the projects with ${MAX_THREADS} CPUs and ${MAX_MEMORY_GB} GB.
+#
+# Tools (install them yourself, in these versions):
+${versions.join('\n')}
 set -euo pipefail
 
 ${variables.join('\n')}
 
-${steps.map((s) => `# ${s.node}: ${s.module}\n${s.lines.join('\n')}`).join('\n\n')}
+stop() { echo "$*" >&2; exit 1; }
+[[ ! -e work && ! -e results ]] || stop "work/ or results/ exists already: run in an empty folder"
+OUT=$PWD/results
+${references_}
+SAMPLES=(${planned.fixedSamples.join(' ')})
+declare -A SEEN=() row=() FASTQ_1=() FASTQ_2=() LONG=() ASM=()
+# the samples that have all the named kinds of files
+having() {
+    local s a key ok
+    for s in "\${SAMPLES[@]}"; do
+        ok=1
+        for a in "$@"; do key="$a[$s]"; [[ -n \${!key-} ]] || ok=; done
+        [[ -z $ok ]] || echo "$s"
+    done
+}
+${input ? readSamples(planned) : ''}
+echo "samples: \${SAMPLES[*]}"
+
+${steps.map((s) => block(s, planned)).join('\n\n')}
 `
 }

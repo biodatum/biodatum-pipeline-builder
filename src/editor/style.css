@@ -10,10 +10,16 @@ h2 { font-family: "Plus Jakarta Sans Variable", ui-sans-serif, sans-serif; font-
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button, select, input { font: inherit; color: inherit; }
 button, select { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.7rem; cursor: pointer; }
+a.button { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0.35rem 0.7rem; color: inherit; text-decoration: none; line-height: normal; }
 button:disabled { opacity: 0.45; cursor: default; }
 button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.primary:hover:not(:disabled) { background: var(--accent-strong); }
+/* biodatum.io has no orange; this is the amber of the "In development" pill */
+a.button.request { background: #b45309; border-color: #b45309; color: #fff; }
+a.button.request:hover { background: #92400e; }
+.download { position: relative; }
+.download .choices { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; display: grid; gap: 0.3rem; min-width: 12rem; padding: 0.4rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgb(12 27 36 / 18%); }
 button.danger { color: var(--danger); margin-top: 0.75rem; }
 .muted { color: var(--muted); font-size: 0.85rem; line-height: 1.45; }
 
@@ -37,7 +43,11 @@ nav button.section:disabled { opacity: 1; }
 nav button.section small { margin-left: auto; font-weight: 500; }
 nav button.link { border: 0; background: none; padding: 0.4rem 0 0; font-size: 0.75rem; color: var(--accent); }
 nav input[type="search"] { width: 100%; margin-top: 1rem; padding: 0.35rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; }
-main { grid-area: main; position: relative; min-width: 0; min-height: 0; }
+main { grid-area: main; position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+/* the canvas takes what the code view leaves, so that "fit" shows the whole pipeline */
+.flow { position: relative; flex: 1; min-height: 0; }
+.floating { position: absolute; top: 0.6rem; left: 50%; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.35rem; width: max-content; max-width: calc(100% - 1rem); padding: 0.35rem 0.5rem; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px rgb(12 27 36 / 16%); z-index: 7; }
+.floating .grip { cursor: move; color: var(--muted); padding: 0 0.2rem; touch-action: none; user-select: none; }
 
 .step { width: 230px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding-bottom: 0.4rem; box-shadow: 0 1px 3px rgb(12 27 36 / 8%); text-align: left; }
 .step.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
@@ -70,10 +80,21 @@ aside code { font-size: 0.75rem; overflow-wrap: anywhere; }
 .pill.dev { border-color: #b45309; color: #b45309; }
 .pill.tested { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-.code { position: absolute; inset: auto 0 0 0; height: 55%; display: flex; flex-direction: column; background: var(--ink); color: #e6f4f1; z-index: 5; }
+.code.collapsed { flex: none; }
+.code { flex: 0 0 45%; min-height: 0; display: flex; flex-direction: column; background: var(--ink); color: #e6f4f1; z-index: 5; }
 .code-bar { display: flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.75rem; border-bottom: 1px solid #25414f; font-size: 0.8rem; }
 .code-bar button { background: #16303d; border-color: #25414f; color: inherit; padding: 0.15rem 0.55rem; min-width: 2.2rem; }
-.code-bar .code-close { align-self: stretch; font-size: 1.5rem; line-height: 0; background: #c0262d; border-color: #c0262d; color: #fff; }
+.code-bar .code-toggle { font-size: 1rem; }
+.code.collapsed .code-bar { border-bottom: 0; cursor: pointer; padding-block: 0.55rem; }
+.code.collapsed .code-bar:hover { background: #16303d; }
+/* a hint that the bar can be opened: the arrow hops and a line runs along the top edge */
+.code.hint .code-toggle { border-color: #5eead4; color: #5eead4; animation: hop 2.4s ease-in-out infinite; }
+.code.hint .code-bar { background-image: linear-gradient(90deg, transparent, #5eead4, transparent); background-repeat: no-repeat; background-size: 30% 2px; animation: sweep 2.4s linear infinite; }
+@keyframes hop { 0%, 40%, 100% { transform: translateY(0); } 10%, 30% { transform: translateY(-5px); } 20% { transform: translateY(0); } }
+@keyframes sweep { from { background-position: -45% 0; } to { background-position: 145% 0; } }
+@media (prefers-reduced-motion: reduce) { .code.hint .code-toggle, .code.hint .code-bar { animation: none; } }
+.floating button.icon { display: inline-grid; place-items: center; padding: 0.35rem 0.45rem; }
+.floating .divider { align-self: stretch; width: 1px; background: var(--line); margin: 0 0.15rem; }
 .code-where { margin-right: auto; margin-left: 0.5rem; color: #93aab4; }
 .code-body { position: relative; flex: 1; overflow: auto; line-height: 1.5; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
 .code-body p { padding: 0 1rem; font-family: "Inter Variable", sans-serif; }
@@ -89,13 +110,15 @@ aside code { font-size: 0.75rem; overflow-wrap: anywhere; }
 .tok-channel { color: #8ecbff; }
 .tok-method { color: #5eead4; }
 .tok-number { color: #ffab91; }
-.toast { position: absolute; left: 50%; top: 0.75rem; transform: translateX(-50%); display: flex; gap: 0.75rem; align-items: center; background: var(--ink); color: #fff; padding: 0.5rem 0.75rem; border-radius: 8px; z-index: 10; max-width: 90%; }
+.toast { position: absolute; left: 50%; top: 4rem; transform: translateX(-50%); display: flex; gap: 0.75rem; align-items: center; background: var(--ink); color: #fff; padding: 0.5rem 0.75rem; border-radius: 8px; z-index: 10; max-width: 90%; }
 .toast button { background: none; border: 0; color: inherit; padding: 0 0.25rem; }
 
 @media (max-width: 900px) {
-  .app { grid-template: "bar" auto "main" 65dvh "nav" auto "side" auto / minmax(0, 1fr); height: auto; }
+  .app { grid-template: "bar" auto "main" 75dvh "nav" auto "side" auto / minmax(0, 1fr); height: auto; }
   nav, aside { overflow: visible; border: 0; border-top: 1px solid var(--line); }
   .resizer { display: none; }
+  /* the menu opens leftwards, so the button stays at the right edge however the header wraps */
+  .download { margin-left: auto; }
 }
 
 kbd { margin-left: 0.3rem; font-size: 0.7rem; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 0.25rem; }
@@ -127,3 +150,14 @@ kbd { margin-left: 0.3rem; font-size: 0.7rem; color: var(--muted); border: 1px s
 .methods small { display: block; color: var(--muted); margin-bottom: 0.4rem; }
 .methods .scope { background: #fdecc8; border-radius: 4px; padding: 0.4rem 0.5rem; font-size: 0.8rem; }
 .methods pre { overflow-x: auto; background: var(--ink); color: #e6f4f1; border-radius: 6px; padding: 0.6rem; font-size: 0.75rem; line-height: 1.5; }
+.versions table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.versions th, .versions td { text-align: left; padding: 0.2rem 0.4rem 0.2rem 0; border-bottom: 1px solid var(--line); }
+.versions th { font-weight: 600; color: var(--muted); }
+
+dialog.help { width: min(720px, 94vw); max-height: 90vh; padding: 0; border: 1px solid #d1d5db; border-radius: 10px; color: inherit; }
+dialog.help::backdrop { background: rgb(0 0 0 / 40%); }
+dialog.help > div { padding: 18px 22px; line-height: 1.5; }
+dialog.help h2 { margin: 0 0 8px; }
+dialog.help h3 { margin: 18px 0 6px; }
+dialog.help pre { overflow-x: auto; margin: 6px 0; padding: 8px 10px; background: #f3f4f6; border-radius: 6px; font-size: 12px; user-select: all; }
+dialog.help .close { float: right; }

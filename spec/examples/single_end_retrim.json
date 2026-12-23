@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "name": "single-end-retrim",
+  "description": "Single-end reads trimmed in two passes, then aligned.",
+  "readLayout": "single",
+  "nodes": [
+    { "id": "samples", "type": "samples", "columns": ["reads"] },
+    { "id": "index", "type": "reference", "dataType": "bwa_index", "param": "bwa_index" },
+    { "id": "first", "type": "module", "module": "fastp" },
+    { "id": "second", "type": "module", "module": "fastp", "options": { "length_required": 50 } },
+    { "id": "align", "type": "module", "module": "bwa_mem" },
+    { "id": "report", "type": "module", "module": "multiqc" }
+  ],
+  "edges": [
+    { "from": "samples.reads", "to": "first.reads" },
+    { "from": "first.reads", "to": "second.reads" },
+    { "from": "second.reads", "to": "align.reads" },
+    { "from": "index.file", "to": "align.index" },
+    { "from": "first.json", "to": "report.reports" },
+    { "from": "second.json", "to": "report.reports" }
+  ]
+}

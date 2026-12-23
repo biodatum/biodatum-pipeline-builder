@@ -1,0 +1,34 @@
+schema: 1
+id: multiqc
+label: MultiQC
+category: Quality control
+summary: Combine reports into one page
+resources:
+  threads: 1
+  memory_gb: 6
+inputs:
+- id: reports
+  accepts:
+  - report
+  files: many
+outputs:
+- id: report
+  type: html
+  path: multiqc_report.html
+- id: data
+  type: data
+  path: multiqc_data
+  directory: true
+report_versions:
+  multiqc: multiqc --version | sed 's/.* //g'
+methods: Reports were combined with MultiQC v{multiqc}.
+options:
+- key: flat
+  label: Static plots only
+  flag: --flat
+  type: flag
+  default: false
+  help: Plots as images.
+  say: Plots were rendered as static images.
+  aliases:
+  - -fp

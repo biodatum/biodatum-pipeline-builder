@@ -1,0 +1,17 @@
+schema: 1
+id: giab_reference
+label: GIAB reference
+category: Public data
+summary: Reference sequence of one chromosome
+resources:
+  threads: 1
+  memory_gb: 6
+inputs: []
+outputs:
+- id: reference
+  type: fasta
+  path: reference.fa
+report_versions:
+  samtools: samtools version | sed '1!d;s/.* //'
+methods: The reference sequence of the analysed chromosome was read directly from the Genome in a Bottle copy of the GRCh38
+  no-alt analysis set with samtools faidx v{samtools}.

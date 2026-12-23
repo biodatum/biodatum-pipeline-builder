@@ -8,6 +8,7 @@
     "version": { "const": 1 },
     "name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,60}$" },
     "description": { "type": "string" },
+    "readLayout": { "enum": ["single", "paired"] },
     "layout": {
       "type": "object",
       "additionalProperties": { "type": "object", "required": ["x", "y"], "properties": { "x": { "type": "number" }, "y": { "type": "number" } } }

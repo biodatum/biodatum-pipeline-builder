@@ -1,0 +1,4 @@
+channels:
+  - conda-forge
+dependencies:
+  - conda-forge::curl=8.23.0

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Biodatum tool definition (tool.yml), draft 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "label", "category", "summary", "resources", "inputs", "outputs", "report_versions", "methods"],
+  "properties": {
+    "schema": { "const": 1 },
+    "id": { "$ref": "#/$defs/id" },
+    "label": { "type": "string" },
+    "category": { "type": "string" },
+    "summary": { "type": "string" },
+    "resources": {
+      "type": "object", "additionalProperties": false, "required": ["threads", "memory_gb"],
+      "properties": { "threads": { "type": "integer", "minimum": 1 }, "memory_gb": { "type": "number", "exclusiveMinimum": 0 } }
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "accepts", "files"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "accepts": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "files": { "enum": ["one", "reads", "many", "directory"] },
+          "optional": { "type": "boolean" },
+          "says": { "type": "string" }
+        }
+      }
+    },
+    "outputs": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "type"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "type": { "type": "string" },
+          "path": { "$ref": "#/$defs/path" },
+          "paired": { "type": "array", "items": { "$ref": "#/$defs/path" }, "minItems": 2, "maxItems": 2 },
+          "single": { "type": "array", "items": { "$ref": "#/$defs/path" }, "minItems": 1, "maxItems": 1 },
+          "directory": { "type": "boolean" }
+        },
+        "oneOf": [ { "required": ["path"] }, { "required": ["paired", "single"] } ]
+      }
+    },
+    "report_versions": {
+      "description": "Tool name (as in environment.yml) -> shell command that prints its version.",
+      "type": "object", "minProperties": 1, "additionalProperties": { "type": "string" }
+    },
+    "methods": { "description": "{<tool>} is replaced by the version pinned in environment.yml; [...] is for the author.", "type": "string" },
+    "extra_files": { "description": "Files the tool writes only with some settings (name patterns); kept, but not connectable.", "type": "array", "items": { "type": "string" } },
+    "options": { "type": "array", "items": { "$ref": "#/$defs/option" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "path": { "type": "string", "pattern": "^(\\{prefix\\})?[A-Za-z0-9._-]*$", "minLength": 1 },
+    "option": {
+      "type": "object", "additionalProperties": false, "required": ["key", "label", "help", "flag", "type", "default"],
+      "properties": {
+        "key": { "$ref": "#/$defs/id" }, "label": { "type": "string" }, "help": { "type": "string" },
+        "flag": { "type": "string" }, "aliases": { "type": "array", "items": { "type": "string" } },
+        "type": { "enum": ["int", "number", "flag", "choice"] },
+        "default": {}, "preset": {}, "min": { "type": "number" }, "max": { "type": "number" },
+        "choices": { "type": "array", "items": { "type": "string" } },
+        "value": { "type": "string" }, "also": { "type": "string" },
+        "onlyWith": { "type": "array", "items": { "type": "string" } },
+        "onlyWhen": { "type": "object" }, "notWithPort": { "type": "string" }, "inputSays": {},
+        "say": { "type": "string" }, "says": { "type": "object", "additionalProperties": { "type": "string" } },
+        "quiet": {}
+      }
+    }
+  }
+}

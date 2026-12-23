@@ -1,30 +1,74 @@
 {
-  "18116fff594cb76b": {
-    "template": "public_variants",
-    "date": "2026-12-21",
-    "nextflow": "25.04.6",
-    "profile": "test,mamba",
-    "tasks": 11
-  },
-  "b2fb0d0d1afebd3f": {
-    "template": "assembly_qc",
-    "date": "2026-12-21",
-    "nextflow": "25.04.6",
-    "profile": "test,mamba",
-    "tasks": 4
-  },
-  "af98fd9bb2a1a18c": {
+  "4f0b1ec5651fa6ca": {
     "template": "read_qc",
-    "date": "2026-12-21",
-    "nextflow": "25.04.6",
-    "profile": "test,mamba",
+    "date": "2026-12-23",
+    "manager": "nextflow",
+    "version": "25.04.6",
+    "installer": "mamba 2.6.2",
+    "profile": "-profile test,mamba",
     "tasks": 10
   },
-  "0aa5df62808cc899": {
+  "e3ea2332a07d2249": {
+    "template": "read_qc",
+    "date": "2026-12-23",
+    "manager": "snakemake",
+    "version": "9.27.2",
+    "installer": "conda 26.7.3",
+    "profile": "--configfile test/config.yaml",
+    "tasks": 23
+  },
+  "8d8e5adf839a1760": {
     "template": "short_reads",
-    "date": "2026-12-21",
-    "nextflow": "25.04.6",
-    "profile": "test,mamba",
+    "date": "2026-12-23",
+    "manager": "nextflow",
+    "version": "25.04.6",
+    "installer": "mamba 2.6.2",
+    "profile": "-profile test,mamba",
     "tasks": 16
+  },
+  "89005e7d07d74d85": {
+    "template": "short_reads",
+    "date": "2026-12-23",
+    "manager": "snakemake",
+    "version": "9.27.2",
+    "installer": "conda 26.7.3",
+    "profile": "--configfile test/config.yaml",
+    "tasks": 32
+  },
+  "5a6239cda4d4143d": {
+    "template": "public_variants",
+    "date": "2026-12-23",
+    "manager": "nextflow",
+    "version": "25.04.6",
+    "installer": "mamba 2.6.2",
+    "profile": "-profile test,mamba",
+    "tasks": 11
+  },
+  "8b7fffc8e4383f83": {
+    "template": "public_variants",
+    "date": "2026-12-23",
+    "manager": "snakemake",
+    "version": "9.27.2",
+    "installer": "conda 26.7.3",
+    "profile": "--configfile test/config.yaml",
+    "tasks": 23
+  },
+  "94ca186b1e97b2c9": {
+    "template": "assembly_qc",
+    "date": "2026-12-23",
+    "manager": "snakemake",
+    "version": "9.27.2",
+    "installer": "conda 26.7.3",
+    "profile": "--configfile test/config.yaml",
+    "tasks": 13
+  },
+  "fd8975632ce84de9": {
+    "template": "assembly_qc",
+    "date": "2026-12-23",
+    "manager": "nextflow",
+    "version": "25.04.6",
+    "installer": "mamba 2.6.2",
+    "profile": "-profile test,mamba",
+    "tasks": 4
   }
 }

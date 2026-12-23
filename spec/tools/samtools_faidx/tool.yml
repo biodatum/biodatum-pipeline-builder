@@ -1,0 +1,21 @@
+schema: 1
+id: samtools_faidx
+label: samtools faidx
+category: Reference
+summary: FASTA index
+resources:
+  threads: 1
+  memory_gb: 6
+inputs:
+- id: fasta
+  accepts:
+  - fasta
+  - assembly
+  files: one
+outputs:
+- id: fai
+  type: fai
+  path: '{prefix}.fai'
+report_versions:
+  samtools: samtools version | sed '1!d;s/.* //'
+methods: The FASTA index was created with samtools faidx v{samtools}.

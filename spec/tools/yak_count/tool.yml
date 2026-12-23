@@ -1,0 +1,40 @@
+schema: 1
+id: yak_count
+label: yak count
+category: Assembly
+summary: k-mer database from short reads
+resources:
+  threads: 2
+  memory_gb: 36
+inputs:
+- id: reads
+  accepts:
+  - reads
+  files: reads
+outputs:
+- id: yak
+  type: yak
+  path: '{prefix}.yak'
+report_versions:
+  yak: yak version
+methods: k-mers of the short reads [sequencing platform and coverage] were counted with yak v{yak}.
+options:
+- key: kmer
+  label: k-mer size
+  flag: -k
+  type: int
+  default: 31
+  min: 1
+  max: 63
+  help: Must suit the later QV step.
+  say: The k-mer size was {v}.
+- key: bloom_bits
+  label: Bloom filter bits
+  flag: -b
+  type: int
+  default: 0
+  min: 0
+  max: 40
+  help: 2^bits; 0 = off. yak recommends 37 for human data (needs much memory).
+  say: A Bloom filter of 2^{v} bits removed singleton k-mers.
+  quiet: 0

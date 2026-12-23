@@ -1,0 +1,66 @@
+module: craq
+label: process_high
+description: Assess assembly quality from clipped long and short reads (regional and structural errors, AQI)
+keywords: [assembly, quality control, aqi]
+tool:
+  name: craq
+  description: Clipping information for Revealing Assembly Quality
+  homepage: https://github.com/JiaoLaboratory/CRAQ
+  documentation: https://github.com/JiaoLaboratory/CRAQ#readme
+  licence: MIT
+container: craq:1.0.9--hdfd78af_1
+authors: ['@SergioVargasRamirez']
+methods: |-
+  Assembly errors were identified from clipping information of mapped long and short reads with CRAQ 1.0.9 (github.com/JiaoLaboratory/CRAQ), which
+  reports regional and structural error candidates and the assembly quality indices (AQI). Both long- and short-read libraries of the same individual
+  were used; no journal reference is verified here, cite the CRAQ publication named in its repository.
+command: craq -g <assembly.fa> -sms <long_reads> -ngs <short_reads> -t <cpus> -D <prefix> [args]   (a .gz assembly is first uncompressed with gzip -cd)
+inputs:
+  - - name: fasta
+      input: assembly
+      description: Assembly (FASTA, optionally gzipped)
+      pattern: '*.{fa,fasta,fna}{,.gz}'
+  - - name: sms
+      input: long_reads
+      list: true
+      stage: sms/*
+      description: Indexed BAM aligned to the assembly, or FASTQ file(s)
+      pattern: '*.{bam,fastq,fq,fastq.gz,fq.gz}'
+    - name: sms_index
+      input: long_index
+      stage: sms/*
+      description: BAM index, or [] for FASTQ
+      pattern: '*.{bai,csi}'
+  - - name: ngs
+      input: short_reads
+      stage: ngs/*
+      description: Indexed BAM aligned to the assembly, or FASTQ file(s)
+      pattern: '*.{bam,fastq,fq,fastq.gz,fq.gz}'
+    - name: ngs_index
+      input: short_index
+      stage: ngs/*
+      description: BAM index, or [] for FASTQ
+      pattern: '*.{bai,csi}'
+outputs:
+  - emit: report
+    file: '{prefix}/runAQI_out/out_final.Report'
+    pattern: '*.Report'
+    description: Genome summary; only sequences of at least 1 Mb
+  - emit: regional
+    file: '{prefix}/runAQI_out/out_regional.Report'
+    pattern: '*.Report'
+    description: Per-sequence results
+  - emit: aqi_bedgraph
+    file: '{prefix}/runAQI_out/out_regional.AQI.bdg'
+    pattern: '*.bdg'
+    description: Windowed AQI
+  - emit: regional_errors
+    file: '{prefix}/runAQI_out/locER_out/*.bed'
+    pattern: '*.bed'
+    optional: true
+    description: Regional errors and heterozygous sites
+  - emit: structural_errors
+    file: '{prefix}/runAQI_out/strER_out/*.bed'
+    pattern: '*.bed'
+    optional: true
+    description: Structural errors and heterozygous sites

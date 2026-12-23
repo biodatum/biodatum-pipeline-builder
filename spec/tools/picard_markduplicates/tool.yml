@@ -1,0 +1,49 @@
+schema: 1
+id: picard_markduplicates
+label: MarkDuplicates
+category: Alignment
+summary: Mark duplicate reads (Picard)
+resources:
+  threads: 6
+  memory_gb: 16
+inputs:
+- id: bam
+  accepts:
+  - bam
+  files: one
+outputs:
+- id: bam
+  type: bam
+  path: '{prefix}.md.bam'
+- id: metrics
+  type: report
+  path: '{prefix}.md.metrics.txt'
+report_versions:
+  picard: picard MarkDuplicates --version 2>&1 | sed -n 's/.*Version://p'
+methods: Duplicate reads were identified with Picard MarkDuplicates v{picard}.
+options:
+- key: optical_distance
+  label: Optical duplicate distance
+  flag: --OPTICAL_DUPLICATE_PIXEL_DISTANCE
+  type: int
+  default: 100
+  min: 0
+  max: 100000
+  help: Use 2500 for patterned flowcells (e.g. NovaSeq).
+  say: The optical duplicate pixel distance was {v}.
+- key: remove
+  label: Remove duplicates
+  flag: --REMOVE_DUPLICATES
+  type: flag
+  default: false
+  help: By default duplicates are only marked.
+  say: Duplicates were removed from the output.
+  value: 'true'
+- key: remove_optical
+  label: Remove only optical duplicates
+  flag: --REMOVE_SEQUENCING_DUPLICATES
+  type: flag
+  default: false
+  help: Ignored if all duplicates are removed.
+  say: Sequencing (optical) duplicates were removed.
+  value: 'true'

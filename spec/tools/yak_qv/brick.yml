@@ -1,0 +1,37 @@
+# What the Biodatum Bricks module of this tool needs beyond tool.yml and run.sh (see src/generator/spec/brick.ts).
+module: yak/qv
+label: process_low
+description: Estimate the consensus quality value (QV) of a sequence or assembly from the k-mers of independent short reads
+keywords: [assembly, quality control, kmer, qv]
+tool:
+  name: yak
+  description: Yet another k-mer analyzer
+  homepage: https://github.com/lh3/yak
+  documentation: https://github.com/lh3/yak/blob/master/README.md
+  licence: MIT
+container: yak:0.1--h577a1d6_6
+authors: ['@SergioVargasRamirez']
+methods: |-
+  Consensus quality (QV) of the assembly was estimated from the k-mers of independent short reads with yak 0.1 (`yak count`, then `yak qv`; Li H.,
+  github.com/lh3/yak; no journal reference). Reported QV is the value adjusted for the k-mer coverage of the read set; the assembly and the reads must
+  come from the same individual.
+command: yak qv [args] -t <cpus> <kmers.yak> <assembly.fa> > <prefix>.qv.txt 2> <prefix>.qv.log
+# one list per input channel of the module; "input" is the input of tool.yml that the file feeds
+inputs:
+  - - name: fasta
+      input: assembly
+      description: Sequences to evaluate (FASTA, optionally gzipped)
+      pattern: '*.{fa,fasta,fna,fa.gz,fasta.gz,fna.gz}'
+    - name: yak
+      input: yak
+      description: k-mer table of independent short reads, built with `yak count`
+      pattern: '*.yak'
+outputs:
+  - emit: qv
+    file: '{prefix}.qv.txt'
+    description: |-
+      Tab-separated yak report. `QV` lines hold the raw and adjusted quality value (-1 means yak could not estimate it);
+      with `ext.args = '-p'` there is also one `SQ` line per sequence.
+  - emit: log
+    file: '{prefix}.qv.log'
+    description: yak messages, including warnings about QV calibration

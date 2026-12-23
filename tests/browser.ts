@@ -1,19 +1,20 @@
 // End-to-end test of the built editor in Chromium: build a pipeline by clicking and compare the download with the generator.
 // Needs `npm run build`. CHROME: path of a Chromium executable (default: Playwright's cache).
 // SHOTS: directory for screenshots (default: build/shots).
+import { stripMarker } from '../src/generator/marker.ts'
+import { specProject } from '../src/generator/spec/project.ts'
+import { loadResources } from '../src/load-tools.ts'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import * as model from '../src/editor/model.ts'
 import { chromium, type Page } from 'playwright-core'
-import { strFromU8, unzipSync } from 'fflate'
-import { assemble } from '../src/generator/assemble.ts'
-import { generate } from '../src/generator/generate.ts'
-import { loadCatalogue, loadModuleFiles, loadSources, root, loadTestData } from '../src/load.ts'
+import { strFromU8, unzipSync, strToU8, zipSync } from 'fflate'
+import { loadCatalogue, root } from '../src/load.ts'
 import { revision } from '../src/revision.ts'
-import { fingerprint } from '../src/generator/fingerprint.ts'
+import { projectFingerprint } from '../src/generator/fingerprint.ts'
 import type { Graph } from '../src/generator/types.ts'
 
 function findChrome(): string {
@@ -30,8 +31,10 @@ const server = spawn(join(root, 'node_modules', '.bin', 'vite'), ['preview', '--
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? findChrome() })
 const errors: string[] = []
 
-async function open(width: number, height: number): Promise<Page> {
+async function open(width: number, height: number, firstVisit = false): Promise<Page> {
   const page = await browser.newPage({ viewport: { width, height }, acceptDownloads: true })
+  // the help opens after someone's first download and would cover the page in the other checks
+  if (!firstVisit) await page.addInitScript(() => localStorage.setItem('biodatum-pipeline-builder.help-seen', '1'))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('dialog', (d) => d.accept())
@@ -54,10 +57,16 @@ async function field(page: Page, label: string, value: string) {
   await input.press('Enter')
 }
 
+/** Opens the Download button and picks one of its two entries. */
+async function menu(page: Page, entry: string) {
+  await page.locator('.download > button').click()
+  await page.getByRole('button', { name: entry }).click()
+}
+
 try {
   const template: Graph = JSON.parse(readFileSync(join(root, 'templates', 'short_reads.json'), 'utf8'))
   const page = await open(1700, 1000)
-  const download = page.getByRole('button', { name: 'Download Nextflow project' })
+  const download = page.locator('.download > button')
   assert.ok(await download.isDisabled(), 'an empty pipeline cannot be downloaded')
   await page.screenshot({ path: join(shots, '1-empty.png') })
 
@@ -80,21 +89,26 @@ try {
 
   await page.screenshot({ path: join(shots, '2-built.png') })
   assert.ok(await download.isEnabled(), `still to do: ${await page.locator('.problems').allInnerTexts()}`)
-  const [file] = await Promise.all([page.waitForEvent('download'), download.click()])
+  await download.click()
+  await page.screenshot({ path: join(shots, '2-download-menu.png') })
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('.download .choices').count(), 0, 'Escape closes the menu')
+  const [file] = await Promise.all([page.waitForEvent('download'), menu(page, 'Download Project')])
   const zip = unzipSync(readFileSync(await file.path()))
   const downloaded = Object.fromEntries(Object.entries(zip).map(([p, data]) => [p.replace(`${template.name}/`, ''), strFromU8(data)]))
-  const project = generate(template, loadCatalogue(), loadSources(), loadTestData())
-  const expected = assemble(project, loadModuleFiles(project.modules), revision())
+  const expected = specProject('nextflow', template, loadResources(), revision())
   assert.deepEqual(Object.keys(downloaded).sort(), Object.keys(expected).sort())
   for (const path of Object.keys(expected)) assert.equal(downloaded[path], expected[path], path)
   console.log(`PASS built by clicking: ${Object.keys(expected).length} files identical to the command line`)
 
   // code preview, extra arguments, deleting, reload
   // code view: highlighting, line numbers, jump to a step, text size
-  await page.getByRole('button', { name: 'Code', exact: true }).click()
   const view = page.locator('.code-body')
+  assert.equal(await view.count(), 0, 'the code starts collapsed')
+  await page.locator('.code.hint').waitFor()
+  await page.getByRole('button', { name: 'Expand code' }).click()
   assert.match(await view.innerText(), /GATK4_HAPLOTYPECALLER/)
-  const mainNf = expected['main.nf'].replace(/\n$/, '')
+  const mainNf = stripMarker(expected['main.nf']).replace(/\n$/, '')
   assert.equal(await view.locator('li').count(), mainNf.split('\n').length, 'one numbered line per line of code')
   assert.equal((await view.locator('code').allTextContents()).join(''), `${mainNf}\n`, 'highlighting keeps the text')
   assert.equal(await view.locator('li').first().locator('.number').innerText(), '1')
@@ -124,8 +138,12 @@ try {
   await page.getByRole('button', { name: 'Reset text size' }).click()
   assert.equal(await size(), '13px')
   await page.locator('.code-bar').screenshot({ path: join(shots, '8-code-bar.png') })
-  await page.getByRole('button', { name: 'Close code' }).click()
-  assert.equal(await page.locator('.code').count(), 0)
+  await page.getByRole('button', { name: 'Collapse code' }).click()
+  assert.equal(await page.locator('.code-body').count(), 0)
+  assert.equal(await page.locator('.code-bar').count(), 1, 'the bar stays, to open it again')
+  await page.getByRole('button', { name: 'Expand code' }).click()
+  assert.equal(await page.locator('.code-body').count(), 1)
+  assert.equal(await page.locator('.code.hint').count(), 0, 'the hint stops once the view was opened')
   console.log('PASS code view')
   // settings, the default toggle and the methods text
   await page.locator('[data-node="trim"] header').click()
@@ -141,9 +159,7 @@ try {
   await field(page, 'Min. read length', '50')
   await page.getByLabel("Sliding-window cut from 3'").check()
   assert.match(await text.innerText(), /shorter than 50 bp[\s\S]*3' end was|shorter than 50 bp[\s\S]*from the 3' end/)
-  await page.getByRole('button', { name: 'Code', exact: true }).click()
   await page.screenshot({ path: join(shots, '9-settings.png') })
-  await page.getByRole('button', { name: 'Close code' }).click()
   await field(page, 'Extra arguments', '-q 20; rm -rf x')
   assert.match(await page.locator('small.error').first().innerText(), /allowed/)
   await field(page, 'Extra arguments', '--length_required 3')
@@ -164,14 +180,14 @@ try {
   await page.locator('[data-node="trim"] header').click()
   const commands = page.locator('aside details.commands')
   await commands.locator('summary').click()
-  assert.match(await commands.locator('pre').innerText(), /^fastp[\s\S]*--length_required 50/)
+  assert.match(await commands.locator('pre').innerText(), /^# fastp:[\s\S]*--length_required 50/)
   await page.locator('aside details.methods:not(.commands)').scrollIntoViewIfNeeded()
   await commands.scrollIntoViewIfNeeded()
   await page.screenshot({ path: join(shots, '12-command.png') })
-  const [exported] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CLI' }).click()])
+  const [exported] = await Promise.all([page.waitForEvent('download'), menu(page, 'Export CLI')])
   assert.match(exported.suggestedFilename(), /\.commands\.sh$/)
   const script = readFileSync(await exported.path(), 'utf8')
-  assert.match(script, /^#!\/usr\/bin\/env bash[\s\S]*SAMPLE=sample1[\s\S]*--length_required 50[\s\S]*bwa mem[\s\S]*HaplotypeCaller/)
+  assert.match(script, /^#!\/usr\/bin\/env bash[\s\S]*INPUT=\$\{1:-[\s\S]*--length_required 50[\s\S]*bwa mem[\s\S]*HaplotypeCaller/)
   console.log('PASS settings and methods')
   console.log('PASS command line and export')
 
@@ -219,7 +235,8 @@ try {
   for (const name of ['short_reads', 'read_qc', 'assembly_qc']) {
     await page.getByLabel('Start from a workflow').selectOption(name)
     const recorded = JSON.parse(readFileSync(join(root, 'catalogue', 'tested.json'), 'utf8'))
-    const print = fingerprint(JSON.parse(readFileSync(join(root, 'templates', `${name}.json`), 'utf8')), loadCatalogue(), loadSources(), loadTestData())
+    const graph: Graph = JSON.parse(readFileSync(join(root, 'templates', `${name}.json`), 'utf8'))
+    const print = projectFingerprint(specProject('nextflow', { ...graph, name: 'pipeline', description: '' }, loadResources(), revision()))
     await page.locator('.pill').getByText(print in recorded ? '✓ Tested' : 'Not tested', { exact: true }).waitFor()
     await page.waitForTimeout(500)
     assert.ok(await download.isEnabled(), name)
@@ -308,11 +325,83 @@ try {
   assert.equal(await width(), 288)
   console.log('PASS panel width')
 
+  // converted tools: the manager can be chosen, and the download follows it
+  {
+    const p = await open(1700, 1000)
+    const manager = p.getByLabel('Workflow manager')
+    await p.getByLabel('Start from a workflow').selectOption('read_qc')
+    assert.equal(await manager.locator('option[value=snakemake]').isDisabled(), false, 'long reads too')
+    assert.equal(await p.getByLabel('Read type').isDisabled(), false)
+    await p.getByLabel('Start from a workflow').selectOption('public_variants')
+    assert.equal(await p.getByLabel('Read type').isDisabled(), true, 'public reads are pairs')
+    await p.getByLabel('Start from a workflow').selectOption('trim_align')
+    await manager.selectOption('snakemake')
+    await p.locator('.code-bar').click() // anywhere on the collapsed bar
+    assert.match(await p.locator('.code-body').innerText(), /rule trim:[\s\S]*rule align:/)
+    await p.locator('.react-flow__node[data-id="align"]').dispatchEvent('click')
+    await p.waitForTimeout(700)
+    assert.match((await p.locator('.code-body li.marked').allInnerTexts()).join('\n'), /^\d+\s*rule align:/)
+    await p.screenshot({ path: join(shots, '13-snakemake.png') })
+    for (const [choice, main] of [['snakemake', 'Snakefile'], ['nextflow', 'main.nf']] as const) {
+      await manager.selectOption(choice)
+      const [got] = await Promise.all([p.waitForEvent('download'), menu(p, 'Download Project')])
+      const files = unzipSync(readFileSync(await got.path()))
+      assert.ok(files[`trim-align/${main}`], `${choice}: ${main}`)
+      writeFileSync(join(shots, `trim-align-${choice}.zip`), readFileSync(await got.path()))
+    }
+    await p.getByLabel('Read type').selectOption('single')
+    await p.waitForTimeout(300)
+    assert.doesNotMatch(await p.locator('.code-body').innerText(), /_R2/)
+    console.log('PASS Nextflow or Snakemake for converted tools')
+  }
+
+  // a shared link gives the same pipeline to someone who opens it
+  {
+    const p = await open(1700, 1000)
+    await p.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await p.getByLabel('Start from a workflow').selectOption('trim_align')
+    await p.getByRole('button', { name: 'Share' }).click()
+    assert.match(await p.locator('.toast').innerText(), /Link copied/)
+    const link = await p.evaluate(() => navigator.clipboard.readText())
+    assert.ok(link.startsWith(`${url}#p=`), link.slice(0, 60))
+    const other = await open(1700, 1000)
+    await other.goto(link)
+    await other.locator('[data-node="align"]').waitFor()
+    assert.equal(await other.locator('.step').count(), 5)
+    assert.equal(new URL(other.url()).hash, '', 'the link is removed from the address')
+    await other.goto(`${url}#p=broken`)
+    await other.locator('.toast').getByText(/Could not open the link/).waitFor()
+    console.log('PASS share link')
+  }
+
+  // opening a downloaded project, and asking for a pipeline
+  {
+    const p = await open(1700, 1000)
+    const input = p.locator('input[type=file]')
+    const zip = readFileSync(join(shots, 'trim-align-snakemake.zip'))
+    await input.setInputFiles({ name: 'trim-align.zip', mimeType: 'application/zip', buffer: zip })
+    await p.locator('[data-node="align"]').waitFor()
+    assert.equal(await p.getByLabel('Workflow manager').inputValue(), 'snakemake')
+    assert.equal(await p.locator('.toast').count(), 0, 'an unchanged project opens without a warning')
+    const edited = unzipSync(zip)
+    edited['trim-align/Snakefile'] = strToU8(strFromU8(edited['trim-align/Snakefile']).replace('rule all:', '# edited\nrule all:'))
+    await input.setInputFiles({ name: 'edited.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync(edited)) })
+    await p.locator('.toast').getByText(/are NOT imported/).waitFor()
+    await input.setInputFiles({ name: 'Snakefile', mimeType: 'text/plain', buffer: Buffer.from(strFromU8(edited['trim-align/Snakefile'])) })
+    await p.locator('.toast').getByText(/open a project \(\.zip\)/).waitFor()
+    const request = await p.getByRole('link', { name: 'Request Workflow' }).getAttribute('href')
+    assert.match(request!, /^https:\/\/github\.com\/biodatum\/biodatum-pipeline-builder\/issues\/new\?title=Pipeline\+request/)
+    console.log('PASS open a project, request link')
+  }
+
   const phone = await open(390, 800)
   await phone.getByLabel('Start from a workflow').selectOption('read_qc')
   await phone.waitForTimeout(500)
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling on a phone')
   await phone.screenshot({ path: join(shots, '4-phone.png') })
+  await phone.locator('.download > button').click()
+  const choices = (await phone.locator('.download .choices').boundingBox())!
+  assert.ok(choices.x >= 0 && choices.x + choices.width <= 390, `the download menu fits on a phone: ${choices.x} ${choices.width}`)
   console.log('PASS phone width')
 
   assert.deepEqual(errors, [])
@@ -339,6 +428,34 @@ try {
     await wide.close()
     console.log('PASS every tool fits in its box')
   }
+  {
+    const novice = await open(1500, 950, true)
+    const help = novice.getByRole('dialog', { name: 'How to run your pipeline' })
+    await novice.getByRole('button', { name: 'How to run' }).click()
+    assert.match(await help.innerText(), /Miniforge[\s\S]*Choose or complete a pipeline/, 'help without a pipeline')
+    await help.getByRole('button', { name: 'Close' }).click()
+    await novice.getByLabel('Start from a workflow').selectOption('assembly_qc')
+    const [first] = await Promise.all([novice.waitForEvent('download'), menu(novice, 'Download Project')])
+    const readme = strFromU8(unzipSync(readFileSync(await first.path()))['assembly-qc/README.md'])
+    const shown = await help.innerText()
+    for (const line of ['nextflow run main.nf -profile test,mamba', 'nextflow run main.nf -profile conda --input samplesheet.csv', 'sample,fastq_1,fastq_2,long_reads,assembly']) {
+      assert.ok(shown.includes(line) && readme.includes(line), `the help and the README both show: ${line}`)
+    }
+    await novice.screenshot({ path: join(shots, '13-help.png') })
+    await novice.keyboard.press('Escape')
+    await help.waitFor({ state: 'hidden' })
+    await Promise.all([novice.waitForEvent('download'), menu(novice, 'Download Project')])
+    assert.equal(await help.count(), 0, 'the help opens by itself only once')
+    await novice.getByLabel('Workflow manager').selectOption('snakemake')
+    await novice.getByRole('button', { name: 'How to run' }).click()
+    assert.match(await help.innerText(), /snakemake=[0-9.]+ conda[\s\S]*snakemake --use-conda/, 'help for Snakemake')
+    await novice.setViewportSize({ width: 390, height: 800 })
+    const box = (await help.boundingBox())!
+    assert.ok(box.x >= 0 && box.x + box.width <= 390, 'the help fits on a phone')
+    await novice.screenshot({ path: join(shots, '14-help-phone.png') })
+    await novice.close()
+    console.log('PASS how to run')
+  }
   console.log('PASS no console errors, no external requests')
   // public data: build the variant-calling pipeline on a region and compare the download with the generator
   const publicGraph: Graph = JSON.parse(readFileSync(join(root, 'templates', 'public_variants.json'), 'utf8'))
@@ -363,12 +480,12 @@ try {
   await field(pub, 'Region', 'chr20:10,000,000-10,200,000')
   await pub.waitForTimeout(600)
   await pub.screenshot({ path: join(shots, '8-public.png') })
-  const [saved] = await Promise.all([pub.waitForEvent('download'), pub.getByRole('button', { name: 'Download Nextflow project' }).click()])
+  const [saved] = await Promise.all([pub.waitForEvent('download'), menu(pub, 'Download Project')])
   const got = unzipSync(readFileSync(await saved.path()))
-  const wanted = generate(publicGraph, loadCatalogue(), loadSources(), loadTestData())
-  for (const [path, content] of Object.entries(assemble(wanted, loadModuleFiles(wanted.modules), revision()))) {
-    if (path === 'pipeline.graph.json') continue // node order follows the clicks
-    assert.equal(strFromU8(got[`${publicGraph.name}/${path}`] ?? got[path]), content, path)
+  for (const [path, content] of Object.entries(specProject('nextflow', publicGraph, loadResources(), revision()))) {
+    // node order follows the clicks, and the last line of main.nf holds the graph
+    if (path === 'pipeline.graph.json') continue
+    assert.equal(stripMarker(strFromU8(got[`${publicGraph.name}/${path}`] ?? got[path])), stripMarker(content), path)
   }
   assert.deepEqual(errors, [])
   console.log('PASS public data: built by clicking, bad region refused, download equals the generator output')

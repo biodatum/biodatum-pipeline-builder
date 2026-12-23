@@ -1,0 +1,74 @@
+schema: 1
+id: nanoplot
+label: NanoPlot
+category: Quality control
+summary: Long-read quality report
+resources:
+  threads: 2
+  memory_gb: 12
+inputs:
+- id: reads
+  accepts:
+  - long_reads
+  files: one
+outputs:
+- id: txt
+  type: report
+  path: '{prefix}_NanoStats.txt'
+report_versions:
+  nanoplot: NanoPlot --version | sed -e 's/NanoPlot //g'
+methods: Long-read length and quality statistics and plots were produced with NanoPlot v{nanoplot}.
+extra_files:
+- '{prefix}_*.png'
+- '{prefix}_*.html'
+- '{prefix}_*.log'
+options:
+- key: n50
+  label: Show N50 in histogram
+  flag: --N50
+  type: flag
+  default: false
+  help: Mark the N50 in the read length histogram.
+- key: loglength
+  label: Log-scaled lengths
+  flag: --loglength
+  type: flag
+  default: false
+  help: Add plots with a logarithmic length axis.
+- key: min_length
+  label: Hide reads shorter than
+  flag: --minlength
+  type: int
+  default: 0
+  min: 0
+  max: 10000000
+  help: 0 = show all.
+  say: Reads shorter than {v} bp were excluded from the report.
+  quiet: 0
+- key: max_length
+  label: Hide reads longer than
+  flag: --maxlength
+  type: int
+  default: 0
+  min: 0
+  max: 100000000
+  help: 0 = show all.
+  say: Reads longer than {v} bp were excluded from the report.
+  quiet: 0
+- key: min_quality
+  label: Drop reads below mean quality
+  flag: --minqual
+  type: int
+  default: 0
+  min: 0
+  max: 60
+  help: 0 = keep all.
+  say: Reads with a mean quality below {v} were excluded from the report.
+  quiet: 0
+- key: drop_outliers
+  label: Drop extreme lengths
+  flag: --drop_outliers
+  type: flag
+  default: false
+  help: Remove outlier reads with extreme length.
+  say: Length outliers were excluded.

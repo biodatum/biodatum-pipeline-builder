@@ -66,8 +66,9 @@ export function validate(graph: Graph, catalogue: Catalogue): Checked {
   }
   if (graph.nodes.filter((n) => n.type === 'samples').length > 1) errors.push('only one samplesheet node is supported')
   if (graph.nodes.filter((n) => n.type === 'public').length > 1) errors.push('only one public data node is supported')
-  if (!graph.nodes.some((n) => n.type === 'module')) errors.push('the pipeline has no modules')
   if (errors.length) return { errors, order: [], connections: [] }
+  // reported like the other errors, but the connections are still worked out: public data alone has commands to show
+  if (!graph.nodes.some((n) => n.type === 'module')) errors.push('the pipeline has no modules')
 
   const connections: Connection[] = []
   const taken = new Set<string>()

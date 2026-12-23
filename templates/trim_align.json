@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "name": "trim-align",
+  "description": "Trim short reads, align them to a genome with a ready BWA index and combine the reports.",
+  "readLayout": "paired",
+  "nodes": [
+    { "id": "samples", "type": "samples", "columns": ["reads"] },
+    { "id": "index", "type": "reference", "dataType": "bwa_index", "param": "bwa_index" },
+    { "id": "trim", "type": "module", "module": "nf-core/fastp" },
+    { "id": "align", "type": "module", "module": "nf-core/bwa/mem" },
+    { "id": "report", "type": "module", "module": "nf-core/multiqc" }
+  ],
+  "edges": [
+    { "from": "samples.reads", "to": "trim.reads" },
+    { "from": "trim.reads", "to": "align.reads" },
+    { "from": "index.file", "to": "align.index" },
+    { "from": "trim.json", "to": "report.reports" }
+  ],
+  "layout": {
+    "samples": { "x": 0, "y": 40 },
+    "index": { "x": 0, "y": 320 },
+    "trim": { "x": 320, "y": 0 },
+    "align": { "x": 660, "y": 220 },
+    "report": { "x": 1000, "y": 0 }
+  }
+}

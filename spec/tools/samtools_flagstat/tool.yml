@@ -1,0 +1,24 @@
+schema: 1
+id: samtools_flagstat
+label: samtools flagstat
+category: Quality control
+summary: Alignment counts
+resources:
+  threads: 1
+  memory_gb: 6
+inputs:
+- id: bam
+  accepts:
+  - bam
+  files: one
+- id: bai
+  accepts:
+  - bai
+  files: one
+outputs:
+- id: flagstat
+  type: report
+  path: '{prefix}.flagstat'
+report_versions:
+  samtools: samtools version | sed '1!d;s/.* //'
+methods: Alignment counts were summarised with samtools flagstat v{samtools}.
