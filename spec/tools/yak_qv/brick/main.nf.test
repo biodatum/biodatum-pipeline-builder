@@ -1,0 +1,87 @@
+nextflow_process {
+
+    name "Test Process YAK_QV"
+    script "../main.nf"
+    process "YAK_QV"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_biodatum"
+    tag "yak"
+    tag "yak/qv"
+
+    test("homo_sapiens - summary") {
+
+        when {
+            params {
+                module_args = ''
+            }
+            process {
+                """
+                input[0] = [
+                    [ id:'test' ],
+                    file(params.modules_testdata_base_path + "genomics/homo_sapiens/genome/genome.fasta", checkIfExists: true),
+                    file(params.modules_testdata_base_path + "genomics/homo_sapiens/illumina/yak/test.yak", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assert path(process.out.qv[0][1]).readLines().any { it.startsWith("QV\t") }
+            assert snapshot(process.out.qv, process.out.findAll { key, val -> key.startsWith("versions") }).match()
+        }
+    }
+
+    test("homo_sapiens - per sequence") {
+
+        when {
+            params {
+                module_args = '-p'
+            }
+            process {
+                """
+                input[0] = [
+                    [ id:'test' ],
+                    file(params.modules_testdata_base_path + "genomics/homo_sapiens/genome/genome.fasta", checkIfExists: true),
+                    file(params.modules_testdata_base_path + "genomics/homo_sapiens/illumina/yak/test.yak", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            // yak writes the SQ lines in thread completion order, so they are sorted before the snapshot
+            def lines = path(process.out.qv[0][1]).readLines()
+            assert lines.any { it.startsWith("SQ\t") }
+            assert snapshot(lines.sort(false), process.out.findAll { key, val -> key.startsWith("versions") }).match()
+        }
+    }
+
+    test("homo_sapiens - stub") {
+
+        options "-stub"
+
+        when {
+            params {
+                module_args = ''
+            }
+            process {
+                """
+                input[0] = [
+                    [ id:'test' ],
+                    file(params.modules_testdata_base_path + "genomics/homo_sapiens/genome/genome.fasta", checkIfExists: true),
+                    file(params.modules_testdata_base_path + "genomics/homo_sapiens/illumina/yak/test.yak", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assert snapshot(process.out.qv, process.out.findAll { key, val -> key.startsWith("versions") }).match()
+        }
+    }
+}

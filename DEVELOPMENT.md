@@ -100,3 +100,8 @@ Gaps:
 - No lock files in `spec/`; no test checks `tool.yml` against the schema.
 - Not tried: most settings, several samples per run with the real tools, human-scale data, `-profile conda` for Nextflow.
 - Lane merging and scatter are not supported.
+
+## Bricks
+`tests/brick.sh <tool> <nf-modules checkout> <run dir>` writes the module of a tool that has a `brick.yml`: `main.nf`, `meta.yml`,
+`environment.yml`, the script as `templates/<tool>.sh` (from `run.sh`) and the tests of `spec/tools/<tool>/brick/`. The snapshot and the lock
+file live in nf-modules. Only for tools nf-core does not have; required single-file inputs only, so far.
