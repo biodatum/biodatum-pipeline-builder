@@ -20,17 +20,23 @@ It is a bash script that sets `set -euo pipefail` itself and runs in its own wor
 | `SAMPLE` | sample name (unset for steps over all samples) |
 | `PREFIX` | start of the output file names |
 | `THREADS` | CPUs given to the step |
+| `MEMORY_MB` | memory given to the step (for Java tools) |
 | `ARGS` | settings and extra arguments, split on spaces |
 | `IN_<ID>` | path of input `<id>` (`files: one` or `directory`); empty if not connected |
 | `IN_<ID>1`, `IN_<ID>2` | `files: reads`; `2` is empty for single-end |
 | `IN_<ID>` (`files: many`) | a folder the generator fills, one numbered subfolder per file |
 
 Rules:
-- Write exactly the output names listed in `tool.yml` (no globs: Snakemake needs names in advance).
+- Write exactly the output names listed in `tool.yml` (no globs: Snakemake needs names in advance). Files that appear only with some
+  settings are listed as `extra_files` patterns: they are kept, but no step can be connected to them.
+- Inputs arrive in separate places under their own names. A tool that wants an index next to its file links them in `run.sh`.
 - `ARGS` cannot contain quoted words. An argument that needs quoting is fixed, and belongs in `run.sh`.
 - No workflow-manager syntax in `run.sh`.
 
 ## Differences from today's catalogue
+- Inputs that the nf-core modules use only for CRAM (`fasta` of `bwa_mem`, `mosdepth`, `picard_markduplicates`) are left out, as is the
+  optional `fai` input of `samtools_faidx`.
+- `fastqc` takes short reads only.
 - `bwa_mem` has no `fasta` input (the nf-core module uses it only for CRAM output).
 - `multiqc` has only the `reports` input (the others could not be connected in the editor).
 - `ext.args`/`ext.prefix` in `catalogue` `config` are replaced by lines in `run.sh`.

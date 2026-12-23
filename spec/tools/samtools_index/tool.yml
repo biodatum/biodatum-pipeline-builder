@@ -1,0 +1,20 @@
+schema: 1
+id: samtools_index
+label: samtools index
+category: Alignment
+summary: Index a BAM file
+resources:
+  threads: 2
+  memory_gb: 6
+inputs:
+- id: bam
+  accepts:
+  - bam
+  files: one
+outputs:
+- id: index
+  type: bai
+  path: '{prefix}.bai'
+report_versions:
+  samtools: samtools version | sed '1!d;s/.* //'
+methods: Alignments were indexed with samtools v{samtools}.

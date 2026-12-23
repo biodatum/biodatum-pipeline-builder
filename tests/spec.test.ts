@@ -14,12 +14,20 @@ import { testedVersions } from '../src/generator/versions.ts'
 const tools = loadTools()
 const example = (name: string) => JSON.parse(readFileSync(new URL(`../spec/examples/${name}.json`, import.meta.url), 'utf8')) as Graph
 const graphs = ['align', 'single_end_retrim']
+const template = (name: string) => JSON.parse(readFileSync(new URL(`../templates/${name}.json`, import.meta.url), 'utf8')) as Graph
+const fullPlan = () => {
+  const converted = toSpecGraph(template('short_reads'))
+  assert.ok('graph' in converted, JSON.stringify(converted))
+  return plan(converted.graph, tools)
+}
 
 test('both managers get the tool script and environment unchanged', () => {
   for (const name of graphs) {
     const nf = nextflow(plan(example(name), tools))
     const smk = snakemake(plan(example(name), tools))
-    for (const [id, tool] of Object.entries(tools)) {
+    for (const step of plan(example(name), tools).steps) {
+      const { id } = step.tool.spec
+      const tool = step.tool
       assert.equal(nf[`modules/${id}/resources/usr/bin/${id}.sh`], tool.script)
       assert.equal(smk[`tools/${id}/run.sh`], tool.script)
       assert.equal(nf[`modules/${id}/environment.yml`], tool.environment)
@@ -45,11 +53,12 @@ test('both managers get the same settings and methods text', () => {
 })
 
 test('every variable a script uses is set by both managers', () => {
-  const p = plan(example('align'), tools)
+  const p = fullPlan()
   const nf = nextflow(p)
   const smk = snakemake(p)
   for (const [id, tool] of Object.entries(tools)) {
-    const used = new Set(tool.script.match(/\b(IN_[A-Z0-9_]+|SAMPLE|PREFIX|THREADS|ARGS)\b/g))
+    if (!nf[`modules/${id}/main.nf`]) continue
+    const used = new Set(tool.script.match(/\b(IN_[A-Z0-9_]+|SAMPLE|PREFIX|THREADS|MEMORY_MB|ARGS)\b/g))
     for (const variable of used) {
       assert.ok(nf[`modules/${id}/main.nf`].includes(`${variable}=`), `nextflow ${id}: ${variable}`)
       assert.ok(smk.Snakefile.includes(`${variable}=`), `snakemake ${id}: ${variable}`)
@@ -80,10 +89,10 @@ test('every recorded run has its versions listed for the site', () => {
     assert.ok(testedVersions.some((v) => v.generator === 'editor' && v.manager === 'Nextflow' && v.version === r.nextflow && v.installer === r.installer), `${r.nextflow} ${r.installer}`)
 })
 
-test('the editor workflow converts and builds for both managers; others say why not', () => {
-  const template = (name: string) => JSON.parse(readFileSync(new URL(`../templates/${name}.json`, import.meta.url), 'utf8')) as Graph
-  for (const manager of ['nextflow', 'snakemake'] as const)
-    assert.ok(specProject(manager, template('trim_align'), tools, { hash: '', date: '', modified: false })['pipeline.graph.json'].includes('nf-core/fastp'))
-  const short = toSpecGraph(template('short_reads'))
-  assert.ok('reason' in short && /not converted yet: .*nf-core\/bwa\/index/.test(short.reason))
+test('the editor workflows convert and build for both managers; others say why not', () => {
+  for (const name of ['trim_align', 'short_reads'])
+    for (const manager of ['nextflow', 'snakemake'] as const)
+      assert.ok(specProject(manager, template(name), tools, { hash: '', date: '', modified: false })['pipeline.graph.json'].includes('nf-core/fastp'))
+  const long = toSpecGraph(template('read_qc'))
+  assert.ok('reason' in long && /not converted yet: .*nf-core\/chopper/.test(long.reason))
 })

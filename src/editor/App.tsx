@@ -383,7 +383,7 @@ function Editor() {
               ))}
             </tbody>
           </table>
-          <p className="muted">Test runs on small public data. Other versions may work but have not been tried. * Run with the new generators, which build pipelines of fastp, BWA mem and MultiQC only; the run was started from the command line. Snakemake needs conda 24.7.1 or later.</p>
+          <p className="muted">Test runs on small public data. Other versions may work but have not been tried. * Run with the new generators, which build pipelines of the converted short-read tools only; the run was started from the command line. Snakemake needs conda 24.7.1 or later.</p>
         </section>
         <footer className="legal muted">
           <p><strong>In active development:</strong> tools, settings and generated code can change at any time. Check every pipeline before you rely on it.</p>

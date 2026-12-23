@@ -6,6 +6,15 @@ export const CONVERTED: Record<string, { tool: string; unused: string[] }> = {
   'nf-core/fastp': { tool: 'fastp', unused: [] },
   'nf-core/bwa/mem': { tool: 'bwa_mem', unused: ['fasta'] }, // used by the nf-core module for CRAM output only
   'nf-core/multiqc': { tool: 'multiqc', unused: [] },
+  'nf-core/fastqc': { tool: 'fastqc', unused: [] }, // short reads only
+  'nf-core/bwa/index': { tool: 'bwa_index', unused: [] },
+  'nf-core/samtools/faidx': { tool: 'samtools_faidx', unused: ['fai'] },
+  'nf-core/samtools/index': { tool: 'samtools_index', unused: [] },
+  'nf-core/samtools/flagstat': { tool: 'samtools_flagstat', unused: [] },
+  'nf-core/gatk4/createsequencedictionary': { tool: 'gatk4_dict', unused: [] },
+  'nf-core/gatk4/haplotypecaller': { tool: 'gatk4_haplotypecaller', unused: [] },
+  'nf-core/picard/markduplicates': { tool: 'picard_markduplicates', unused: ['fasta', 'fai'] }, // CRAM input only
+  'nf-core/mosdepth': { tool: 'mosdepth', unused: ['fasta'] }, // CRAM input only
 }
 
 /** The graph in terms of spec/tools, or why there is none. */

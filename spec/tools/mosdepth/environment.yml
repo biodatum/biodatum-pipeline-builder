@@ -1,0 +1,6 @@
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::mosdepth=0.3.14
+  - bioconda::htslib=1.23.1

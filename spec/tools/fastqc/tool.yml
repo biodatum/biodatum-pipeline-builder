@@ -1,0 +1,49 @@
+schema: 1
+id: fastqc
+label: FastQC
+category: Quality control
+summary: Read quality report
+resources:
+  threads: 2
+  memory_gb: 12
+inputs:
+- id: reads
+  accepts:
+  - reads
+  files: reads
+outputs:
+- id: zip
+  type: report
+  paired:
+  - '{prefix}_1_fastqc.zip'
+  - '{prefix}_2_fastqc.zip'
+  single:
+  - '{prefix}_fastqc.zip'
+- id: html
+  type: html
+  paired:
+  - '{prefix}_1_fastqc.html'
+  - '{prefix}_2_fastqc.html'
+  single:
+  - '{prefix}_fastqc.html'
+report_versions:
+  fastqc: fastqc --version | sed "/FastQC v/!d; s/.*v//"
+methods: Read quality was assessed with FastQC v{fastqc}.
+options:
+- key: nogroup
+  label: Report every base position
+  flag: --nogroup
+  type: flag
+  default: false
+  help: No grouping of positions. For short reads only.
+  say: Positions were reported individually, without grouping.
+- key: min_length
+  label: Ignore reads shorter than
+  flag: --min_length
+  type: int
+  default: 0
+  min: 0
+  max: 100000
+  help: 0 = use all reads.
+  say: Reads shorter than {v} bp were ignored.
+  quiet: 0

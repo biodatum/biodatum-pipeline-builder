@@ -1,0 +1,22 @@
+schema: 1
+id: bwa_index
+label: BWA index
+category: Reference
+summary: Index a genome for BWA
+resources:
+  threads: 1
+  memory_gb: 12
+inputs:
+- id: fasta
+  accepts:
+  - fasta
+  - assembly
+  files: one
+outputs:
+- id: index
+  type: bwa_index
+  path: bwa
+  directory: true
+report_versions:
+  bwa: 'bwa 2>&1 | sed -n ''s/^Version: //p'''
+methods: The reference genome [reference name and version] was indexed with BWA v{bwa}.

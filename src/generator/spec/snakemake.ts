@@ -60,11 +60,13 @@ function rule(step: Step, plan: Plan): string {
     ...stage,
     ...resolve,
     `script=$(realpath {params.script:q})`,
-    `(cd "$work" && env SAMPLE=${step.perSample ? '{wildcards.sample:q}' : ''} PREFIX=${step.perSample ? `{wildcards.sample:q}${step.suffix}` : step.id} THREADS={threads} ARGS={params.args:q} ${env.join(' ')} bash "$script")`,
+    `(cd "$work" && env SAMPLE=${step.perSample ? '{wildcards.sample:q}' : ''} PREFIX=${step.perSample ? `{wildcards.sample:q}${step.suffix}` : step.id} THREADS={threads} MEMORY_MB={resources.mem_mb} ARGS={params.args:q} ${env.join(' ')} bash "$script")`,
     ...produced.map((n) => {
       const file = n.replace('{sample}', '{wildcards.sample}')
       return `rm -rf "results/${step.id}/${file}"; mv "$work/${file}" results/${step.id}/`
     }),
+    // files that only some settings produce are kept if they are there
+    ...(step.tool.spec.extra_files ?? []).map((n) => `for f in "$work"/${n.replace('{prefix}', prefixOf(step).replace('{sample}', '{wildcards.sample}'))}; do [[ ! -e $f ]] || mv "$f" results/${step.id}/; done`),
   ]
   const block = (title: string, items: string[]) => (items.length ? `    ${title}:\n${items.map((x) => `        ${x},`).join('\n')}\n` : '')
   return `rule ${step.id}:

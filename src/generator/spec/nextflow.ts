@@ -7,16 +7,22 @@ const variable = (id: string) => `IN_${id.toUpperCase()}`
 const name = (template: string) => `"${template.replace('{prefix}', '${task.ext.prefix ?: meta.id}')}"`
 const processName = (tool: Tool) => tool.spec.id.toUpperCase()
 
+/** One pattern for the two names of a read pair, which differ in one character. */
+function either(a: string, b: string): string {
+  const at = [...a].findIndex((c, i) => c !== b[i])
+  return `${a.slice(0, at)}{${a[at]},${b[at]}}${a.slice(at + 1)}`
+}
+
 function moduleNf(tool: Tool, paired: boolean): string {
   const { spec } = tool
   const inputs = spec.inputs.map((i) =>
     `path(${i.id}, stageAs: 'in/${i.id}/${i.files === 'reads' || i.files === 'many' ? '?/' : ''}*')`)
   const outputs = spec.outputs.map((o) => {
     const names = o.path ? [o.path] : paired ? o.paired! : o.single!
-    // the two names of a read pair differ in R1/R2 only
-    const pattern = names.length === 2 ? names[0].replace('_R1', '_R{1,2}') : names[0]
+    const pattern = names.length === 2 ? either(names[0], names[1]) : names[0]
     return `    tuple val(meta), path(${name(pattern)}), emit: ${o.id}`
   })
+  const extras = (spec.extra_files ?? []).map((n, i) => `    tuple val(meta), path(${name(n)}), emit: extra_${i + 1}, optional: true`)
   const versions = Object.entries(spec.report_versions).map(([t, cmd]) =>
     `    tuple val("\${task.process}"), val(${quote(t)}), eval(${quote(cmd)}), topic: versions`)
   const env = spec.inputs.flatMap((i) => {
@@ -40,13 +46,13 @@ function moduleNf(tool: Tool, paired: boolean): string {
     tuple val(meta), ${inputs.join(', ')}
 
     output:
-${[...outputs, ...versions].join('\n')}
+${[...outputs, ...extras, ...versions].join('\n')}
 
     script:
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: meta.id
 ${lists.join('')}    """
-    SAMPLE='\${meta.id}' PREFIX="\${prefix}" THREADS=\${task.cpus} ARGS='\${args}' \\\\
+    SAMPLE='\${meta.id}' PREFIX="\${prefix}" THREADS=\${task.cpus} MEMORY_MB=\${task.memory.toMega()} ARGS='\${args}' \\\\
     ${env.join(' \\\\\n    ')} \\\\
     ${spec.id}.sh
     """

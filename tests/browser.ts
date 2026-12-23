@@ -1,6 +1,9 @@
 // End-to-end test of the built editor in Chromium: build a pipeline by clicking and compare the download with the generator.
 // Needs `npm run build`. CHROME: path of a Chromium executable (default: Playwright's cache).
 // SHOTS: directory for screenshots (default: build/shots).
+import { toSpecGraph } from '../src/generator/spec/convert.ts'
+import { specProject } from '../src/generator/spec/project.ts'
+import { loadTools } from '../src/load-tools.ts'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -83,8 +86,7 @@ try {
   const [file] = await Promise.all([page.waitForEvent('download'), download.click()])
   const zip = unzipSync(readFileSync(await file.path()))
   const downloaded = Object.fromEntries(Object.entries(zip).map(([p, data]) => [p.replace(`${template.name}/`, ''), strFromU8(data)]))
-  const project = generate(template, loadCatalogue(), loadSources(), loadTestData())
-  const expected = assemble(project, loadModuleFiles(project.modules), revision())
+  const expected = specProject('nextflow', template, loadTools(), revision())
   assert.deepEqual(Object.keys(downloaded).sort(), Object.keys(expected).sort())
   for (const path of Object.keys(expected)) assert.equal(downloaded[path], expected[path], path)
   console.log(`PASS built by clicking: ${Object.keys(expected).length} files identical to the command line`)
@@ -224,7 +226,9 @@ try {
     await page.getByLabel('Start from a workflow').selectOption(name)
     const recorded = JSON.parse(readFileSync(join(root, 'catalogue', 'tested.json'), 'utf8'))
     const print = fingerprint(JSON.parse(readFileSync(join(root, 'templates', `${name}.json`), 'utf8')), loadCatalogue(), loadSources(), loadTestData())
-    await page.locator('.pill').getByText(print in recorded ? '✓ Tested' : 'Not tested', { exact: true }).waitFor()
+    // pipelines of converted tools come from the new generators, which record no test runs yet
+    const converted = 'graph' in toSpecGraph(JSON.parse(readFileSync(join(root, 'templates', `${name}.json`), 'utf8')))
+    await page.locator('.pill').getByText(!converted && print in recorded ? '✓ Tested' : 'Not tested', { exact: true }).waitFor()
     await page.waitForTimeout(500)
     assert.ok(await download.isEnabled(), name)
     await page.screenshot({ path: join(shots, `3-${name}.png`) })
@@ -316,7 +320,7 @@ try {
   {
     const p = await open(1700, 1000)
     const manager = p.getByLabel('Workflow manager')
-    await p.getByLabel('Start from a workflow').selectOption('short_reads')
+    await p.getByLabel('Start from a workflow').selectOption('read_qc')
     assert.equal(await manager.locator('option[value=snakemake]').isDisabled(), true, 'unconverted tools: Nextflow only')
     await p.getByLabel('Start from a workflow').selectOption('trim_align')
     await manager.selectOption('snakemake')

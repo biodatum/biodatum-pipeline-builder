@@ -18,6 +18,7 @@ export interface ToolSpec {
   outputs: ToolOutput[]
   report_versions: Record<string, string>
   methods: string
+  extra_files?: string[]
   options?: OptionSpec[]
 }
 

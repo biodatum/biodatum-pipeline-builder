@@ -47,6 +47,7 @@
       "type": "object", "minProperties": 1, "additionalProperties": { "type": "string" }
     },
     "methods": { "description": "{<tool>} is replaced by the version pinned in environment.yml; [...] is for the author.", "type": "string" },
+    "extra_files": { "description": "Files the tool writes only with some settings (name patterns); kept, but not connectable.", "type": "array", "items": { "type": "string" } },
     "options": { "type": "array", "items": { "$ref": "#/$defs/option" } }
   },
   "$defs": {
@@ -62,7 +63,7 @@
         "choices": { "type": "array", "items": { "type": "string" } },
         "value": { "type": "string" }, "also": { "type": "string" },
         "onlyWith": { "type": "array", "items": { "type": "string" } },
-        "onlyWhen": { "type": "object" }, "notWithInput": { "type": "string" },
+        "onlyWhen": { "type": "object" }, "notWithPort": { "type": "string" }, "inputSays": {},
         "say": { "type": "string" }, "says": { "type": "object", "additionalProperties": { "type": "string" } },
         "quiet": {}
       }

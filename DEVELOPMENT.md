@@ -82,10 +82,13 @@ covered there. Modules copied from other projects are not changed.
   `src/cli.ts`, use the old generator. Remove a tool from that table if its definition stops matching the editor's catalogue entry
   (ports and option keys), which no test checks yet.
 - No lock files in `spec/`; no test checks `tool.yml` against the schema.
-- One run with environments built from `environment.yml` (2026-12-23): public HG002 reads (chr20:10,000,000-10,200,000), paired-end,
-  Nextflow 25.04.6 with mamba and Snakemake 9.27.2 with conda 26.7.3. Trimmed reads, alignment records and MultiQC general statistics
-  were identical (`tests/compare.sh`). Package lists were the same except for `pip` in Snakemake's MultiQC environment.
-  Single-end and a tool used twice have run only with unpinned local versions on synthetic data.
+- Runs with environments built from `environment.yml` (2026-12-23; Nextflow 25.04.6 with mamba, Snakemake 9.27.2 with conda 26.7.3) on
+  public HG002 reads (chr20:10,000,000-10,200,000). All twelve converted tools, paired-end: the two managers gave identical results
+  down to the variant calls; alignments, duplicate marking, VCF records and coverage were also identical to the old generator's
+  `short_reads`; all 375 benchmark SNVs of the confident region were called, with no others. Single-end with intervals, known sites,
+  adapters and per-base coverage: identical between the managers. Not tried: most settings, several samples, human-scale data.
+- **`short_reads` now comes from the new generators, which record no runs and write no test profile: the editor shows it as
+  "Not tested". Both are needed before `dev` is merged.**
 - No stub or real-run script for these generators; `tests/compare.sh` is run by hand.
 - Public data input, lane merging and scatter are not supported by these generators.
 - Downloads from the new generators are not fingerprinted, so the editor shows them as "Not tested".

@@ -1,0 +1,20 @@
+schema: 1
+id: gatk4_dict
+label: Sequence dictionary
+category: Reference
+summary: Dictionary of a FASTA (GATK)
+resources:
+  threads: 1
+  memory_gb: 6
+inputs:
+- id: fasta
+  accepts:
+  - fasta
+  files: one
+outputs:
+- id: dict
+  type: dict
+  path: '{prefix}.dict'
+report_versions:
+  gatk4-lite: gatk --version | sed -n '/GATK.*v/s/.*v//p'
+methods: The sequence dictionary of the reference was created with GATK CreateSequenceDictionary v{gatk4-lite} (gatk4-lite).
