@@ -20,6 +20,7 @@ import { testedVersions } from '../generator/versions.ts'
 import { CodeView } from './CodeView.tsx'
 import { catalogue, learn, sources, templates, testData, tested, resources, tools } from './data.ts'
 import { downloadProject, save } from './download.ts'
+import { DownloadMenu } from './DownloadMenu.tsx'
 import { Finder } from './Finder.tsx'
 import { FloatingMenu } from './FloatingMenu.tsx'
 import { ArrangeIcon, ClearIcon, OpenIcon, RedoIcon, SaveIcon, ShareIcon, UndoIcon } from './Icons.tsx'
@@ -290,18 +291,12 @@ function Editor() {
           <option value="" disabled>Start from a workflow…</option>
           {Object.keys(templates).map((t) => <option key={t} value={t}>{TEMPLATE_NAMES[t] ?? t}</option>)}
         </select>
-        <a className="button" href={requestUrl()} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request</a>
-        <button type="button" disabled={errors.length > 0} onClick={() => save(`${graph.name}.commands.sh`, addHeader('commands.sh', script(graph, tools)), 'text/x-shellscript')}>
-          Export CLI
-        </button>
-        <button
-          type="button"
-          className="primary"
+        <a className="button request" href={requestUrl()} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request Workflow</a>
+        <DownloadMenu
           disabled={errors.length > 0}
-          onClick={() => downloadProject(graph, manager).catch((e) => setMessage(`Download failed: ${e.message}`))}
-        >
-          Download Project
-        </button>
+          onProject={() => downloadProject(graph, manager).catch((e) => setMessage(`Download failed: ${e.message}`))}
+          onCli={() => save(`${graph.name}.commands.sh`, addHeader('commands.sh', script(graph, tools)), 'text/x-shellscript')}
+        />
       </header>
 
       <Palette present={present} onAdd={add} />

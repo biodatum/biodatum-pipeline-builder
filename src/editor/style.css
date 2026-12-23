@@ -15,6 +15,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.primary:hover:not(:disabled) { background: var(--accent-strong); }
+/* biodatum.io has no orange; this is the amber of the "In development" pill */
+a.button.request { background: #b45309; border-color: #b45309; color: #fff; }
+a.button.request:hover { background: #92400e; }
+.download { position: relative; }
+.download .choices { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; display: grid; gap: 0.3rem; min-width: 12rem; padding: 0.4rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgb(12 27 36 / 18%); }
 button.danger { color: var(--danger); margin-top: 0.75rem; }
 .muted { color: var(--muted); font-size: 0.85rem; line-height: 1.45; }
 

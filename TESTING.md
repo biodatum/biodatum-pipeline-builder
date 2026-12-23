@@ -26,18 +26,18 @@ For a failure, note the test number, what you did, what you saw, the browser, an
 | A5 | Switch the read type to **Single-end reads**, then look at the samplesheet columns and the Methods text. | `fastq_2` is gone. The setting applies to all short reads of the pipeline. |
 | A6 | Click the **trim** step, change one setting (for example the minimum read length). | The change appears in the code and in the Methods text. |
 | A7 | **Undo**, then **Redo** (icons, then Ctrl+Z and Ctrl+Shift+Z). | The setting goes back and returns. |
-| A8 | Delete the **align** step (select it, press Delete). | "To do" lists what is missing, and **Download Project** is disabled. Undo restores it. |
+| A8 | Delete the **align** step (select it, press Delete). | "To do" lists what is missing, and **Download → Download Project** is disabled. Undo restores it. |
 | A9 | Press **Find** (or Ctrl+F), search for `mosdepth`, add it, and connect it by dragging between the dots. | The step is added. To finish it you also need a step that makes the BAM index (samtools index). |
 | A10 | Try to connect two ports that do not fit (for example reads into the BWA index input). | No connection, and a message that says why. |
 | A11 | Move some steps around, press **Arrange**. Drag the floating menu by its grip. | Steps are tidied; the menu moves and hides nothing you need. |
 | A12 | Press **Save**, then **Clear** (confirm), then **Open** the saved `.graph.json`. | The same pipeline comes back. |
 | A13 | Press the **Share** icon (tooltip "Share this pipeline/workflow"); open the link in another window. | A "Link copied" message; the same pipeline in the new window. |
-| A14 | **Download Project** once for Nextflow and once for Snakemake. Unpack both. | Each has a `README.md` with a run command, a `DISCLAIMER.md` and a disclaimer at the top of the code. |
+| A14 | **Download → Download Project** once for Nextflow and once for Snakemake. Unpack both. | Each has a `README.md` with a run command, a `DISCLAIMER.md` and a disclaimer at the top of the code. |
 | A15 | **Clear**, then **Open** the Snakemake `.zip`. | The pipeline comes back, the manager is set to Snakemake, no warning. |
 | A16 | Change a command in the unpacked `Snakefile` and **Open** that file. | The pipeline opens with a warning that the hand changes were **not** imported. |
 | A17 | **Open** a script that the builder did not write. | A clear refusal; your current pipeline is untouched. |
 | A18 | Load the other workflows (**Read QC**, **Assembly QC**, **Public data**) and switch the manager. | Both managers work for each; "✓ Tested" in the header. For public data the read type is fixed to paired. |
-| A19 | Press **Request**. Do not submit unless you mean to: the issue is public. | GitHub opens a new issue with questions filled in and a warning about private data. |
+| A19 | Press **Request Workflow**. Do not submit unless you mean to: the issue is public. | GitHub opens a new issue with questions filled in and a warning about private data. |
 | A20 | Read "Tested versions" in the side panel. | You understand which versions were tried, and what was not. |
 | A21 | Narrow the window to about phone width. | Still readable and usable. |
 
@@ -45,7 +45,7 @@ For a failure, note the test number, what you did, what you saw, the browser, an
 
 The runs use the **Genome in a Bottle HG002** reads of a 200 kb region of chromosome 20.
 
-**B1. Get the data (and test a full download-and-run).** Load **Public data: variants**, **Download Project** (Nextflow), unpack, and:
+**B1. Get the data (and test a full download-and-run).** Load **Public data: variants**, **Download → Download Project** (Nextflow), unpack, and:
 
 ```
 nextflow run main.nf -profile mamba
@@ -102,7 +102,7 @@ Snakemake: the job's log) and that the Methods text describes what ran.
 (`nextflow run main.nf -profile test,mamba`; `snakemake --use-conda --cores 4 --configfile test/config.yaml`). *Expected:* all
 tasks finish for both. Then run one of them on a small data set of your own that is public.
 
-**B7. Export CLI.** Load **Short reads: variants**, press **Export CLI**, read the top of the script, then run it on a folder of
+**B7. Export CLI.** Load **Short reads: variants**, press **Download → Export CLI**, read the top of the script, then run it on a folder of
 `<sample>_R1.fastq.gz` / `<sample>_R2.fastq.gz` files or on a samplesheet (set `FASTA=` first; the tools must be installed in the listed
 versions). *Expected:* it prints the samples it found and writes `results/`. Misnamed files and missing mates stop it with a message.
 *Question:* is the script something you would hand to a colleague?
