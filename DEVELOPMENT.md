@@ -93,7 +93,6 @@ Tested with environments built from `environment.yml` (Nextflow 25.04.6 with mam
 
 Gaps:
 - "Trim and align" has no test (no public test set with a BWA index) and shows "Not tested".
-- "Export CLI" and the command in the side panel come from the hand-written `src/generator/commands.ts`, not from `run.sh`.
 - The palette, settings and methods preview still read `catalogue/modules/`; a unit test checks that versions, settings and outputs agree.
 - The old generator (`generate.ts`, `src/cli.ts`) is no longer used by the editor for any tool, but is still in the repository and tests.
 - Compared with its projects, the new ones have no `nextflow_schema.json`, `modules.json` or example samplesheet.

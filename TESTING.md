@@ -102,7 +102,7 @@ Snakemake: the job's log) and that the Methods text describes what ran.
 (`nextflow run main.nf -profile test,mamba`; `snakemake --use-conda --cores 4 --configfile test/config.yaml`). *Expected:* all
 tasks finish for both. Then run one of them on a small data set of your own that is public.
 
-**B7. Export CLI.** Load any workflow, press **Export CLI**, read the script. *Question:* could you run the steps by hand from it?
+**B7. Export CLI.** Load any workflow, press **Export CLI**, read the script. It writes each tool's script into a folder under `work/` and runs it; results go to `results/`. *Question:* could you follow it and run it on your own files?
 
 ## Part C. Open questions
 
@@ -115,6 +115,5 @@ tasks finish for both. Then run one of them on a small data set of your own that
 
 - Paired or single-end is one setting for the whole pipeline; samples cannot be mixed.
 - "Trim and align" shows "Not tested".
-- "Export CLI" and the command shown in the side panel are written separately from the project's scripts and may differ in detail.
 - With several threads, filtered long reads can be in a different order from run to run.
 - Open restores the pipeline stored in a generated file, not edits made to the code.

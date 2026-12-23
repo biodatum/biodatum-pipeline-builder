@@ -168,7 +168,7 @@ try {
   await page.locator('[data-node="trim"] header').click()
   const commands = page.locator('aside details.commands')
   await commands.locator('summary').click()
-  assert.match(await commands.locator('pre').innerText(), /^fastp[\s\S]*--length_required 50/)
+  assert.match(await commands.locator('pre').innerText(), /^# fastp:[\s\S]*--length_required 50/)
   await page.locator('aside details.methods:not(.commands)').scrollIntoViewIfNeeded()
   await commands.scrollIntoViewIfNeeded()
   await page.screenshot({ path: join(shots, '12-command.png') })

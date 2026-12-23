@@ -87,10 +87,12 @@ export function asCatalogue(tools: Tools): Catalogue {
   }]))
 }
 
-export function plan(graph: Graph, tools: Tools): Plan {
+/** `partial` also accepts a pipeline that is still being built (inputs not connected), to show its commands. */
+export function plan(graph: Graph, tools: Tools, partial = false): Plan {
   const catalogue = asCatalogue(tools)
   const { errors, order, connections } = validate(graph, catalogue)
-  if (errors.length) throw new Error(`invalid graph:\n  ${errors.join('\n  ')}`)
+  const fatal = partial ? errors.filter((e) => !/ is not connected$|^the pipeline has no modules$/.test(e)) : errors
+  if (fatal.length) throw new Error(`invalid graph:\n  ${fatal.join('\n  ')}`)
 
   const fetched = graph.nodes.find((n) => n.type === 'public')
   // the public reads are always pairs
@@ -137,7 +139,9 @@ export function plan(graph: Graph, tools: Tools): Plan {
       sources: connections.filter((c) => c.to.node.id === node.id && c.to.port === input.id).map((c) => source(c.from)),
     }))
     const perSample = inputs.some(({ input, sources }) => input.files !== 'many' &&
-      sources.some((s) => s.kind === 'sample' || (s.kind === 'step' && steps.find((x) => x.id === s.step)!.perSample)))
+      sources.some((s) => s.kind === 'sample' || (s.kind === 'step' && steps.find((x) => x.id === s.step)!.perSample))) ||
+      // a step still waiting for its input is shown as one that runs on a sample
+      (partial && inputs.some(({ input, sources }) => !input.optional && input.files !== 'many' && !sources.length))
     const needed = perSample ? inputs.filter(({ input }) => input.files !== 'many').flatMap(({ sources }) =>
       sources.flatMap((s) => (s.kind === 'sample' ? [s.column] : s.kind === 'step' ? steps.find((x) => x.id === s.step)!.columns : []))) : []
     // long reads are one file, so a step reading them names its outputs as for single reads

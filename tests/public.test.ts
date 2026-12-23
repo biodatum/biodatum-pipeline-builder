@@ -9,9 +9,11 @@ import { PUBLIC_MODULES, regionError } from '../src/generator/public.ts'
 import type { Graph } from '../src/generator/types.ts'
 import { validate } from '../src/generator/validate.ts'
 import { loadCatalogue, loadModuleFiles, loadSources, loadTestData, root } from '../src/load.ts'
+import { loadTools } from '../src/load-tools.ts'
 import { addPublic, emptyGraph, parseGraph } from '../src/editor/model.ts'
 
 const catalogue = loadCatalogue()
+const tools = loadTools()
 const graph: Graph = JSON.parse(readFileSync(join(root, 'templates', 'public_variants.json'), 'utf8'))
 const publicNode = (change: object): Graph => ({ ...graph, nodes: graph.nodes.map((n) => (n.type === 'public' ? ({ ...n, ...change } as never) : n)) })
 
@@ -41,12 +43,12 @@ test('only a plain, limited region and fraction are accepted: they end up in com
 })
 
 test('the command line fetches the data and then uses it', () => {
-  const text = script(graph, catalogue)
+  const text = script(graph, tools)
   assert.match(text, /SAMPLE=HG002/)
-  assert.match(text, /samtools view -b --subsample 0\.5 --subsample-seed 7 /)
-  assert.match(text, /bwa mem[\s\S]*chr20[\s\S]*\$\{SAMPLE\}_R1\.fastq\.gz/)
-  assert.doesNotMatch(text, /<public/)
-  assert.doesNotMatch(script(publicNode({ fraction: 1 }), catalogue), /--subsample/)
+  assert.match(text, /REGION='chr20:10000000-10200000'\nKEEP_FRACTION='0\.5'/)
+  assert.match(text, /ARGS='https:\/\/[^\n]* '"\$REGION"' '"\$KEEP_FRACTION"' 7'/)
+  assert.match(text, /IN_READS1="\$OUT\/public\/\$\{SAMPLE\}_R1\.fastq\.gz"/)
+  assert.doesNotMatch(text, /'<public/)
 })
 
 test('the editor adds one public data step', () => {

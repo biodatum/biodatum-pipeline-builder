@@ -18,7 +18,7 @@ import { toSpecGraph } from '../generator/spec/convert.ts'
 import { MAIN_FILE, MANAGERS, specProject, type Manager } from '../generator/spec/project.ts'
 import { testedVersions } from '../generator/versions.ts'
 import { CodeView } from './CodeView.tsx'
-import { catalogue, learn, sources, templates, testData, tested, resources } from './data.ts'
+import { catalogue, learn, sources, templates, testData, tested, resources, tools } from './data.ts'
 import { downloadProject, save } from './download.ts'
 import { Finder } from './Finder.tsx'
 import { FloatingMenu } from './FloatingMenu.tsx'
@@ -291,7 +291,7 @@ function Editor() {
           {Object.keys(templates).map((t) => <option key={t} value={t}>{TEMPLATE_NAMES[t] ?? t}</option>)}
         </select>
         <a className="button" href={requestUrl()} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request</a>
-        <button type="button" disabled={errors.length > 0} onClick={() => save(`${graph.name}.commands.sh`, addHeader('commands.sh', script(graph, catalogue)), 'text/x-shellscript')}>
+        <button type="button" disabled={errors.length > 0} onClick={() => save(`${graph.name}.commands.sh`, addHeader('commands.sh', script(graph, tools)), 'text/x-shellscript')}>
           Export CLI
         </button>
         <button
