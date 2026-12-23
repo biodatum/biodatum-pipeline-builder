@@ -10,9 +10,11 @@ import type { Graph } from '../generator/types.ts'
 import { generate } from '../generator/generate.ts'
 import { REPO, type Revision } from '../generator/assemble.ts'
 import { validate } from '../generator/validate.ts'
+import { toSpecGraph } from '../generator/spec/convert.ts'
+import { MAIN_FILE, MANAGERS, specProject, type Manager } from '../generator/spec/project.ts'
 import { testedVersions } from '../generator/versions.ts'
 import { CodeView } from './CodeView.tsx'
-import { catalogue, learn, sources, templates, testData, tested } from './data.ts'
+import { catalogue, learn, sources, templates, testData, tested, tools } from './data.ts'
 import { downloadProject, save } from './download.ts'
 import { Finder } from './Finder.tsx'
 import { useHistory } from './history.ts'
@@ -24,8 +26,9 @@ import { Resizer, usePanelWidth } from './Resizer.tsx'
 
 const nodeTypes = { step: NodeView }
 const STORE = 'biodatum-pipeline-builder:graph'
+const MANAGER_STORE = 'biodatum-pipeline-builder:manager'
 const SHORTCUT = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘F' : 'Ctrl+F'
-const TEMPLATE_NAMES: Record<string, string> = { short_reads: 'Short reads: variants', read_qc: 'Read QC: short and long', assembly_qc: 'Assembly QC', public_variants: 'Public data: variants' }
+const TEMPLATE_NAMES: Record<string, string> = { trim_align: 'Trim and align: Nextflow or Snakemake', short_reads: 'Short reads: variants', read_qc: 'Read QC: short and long', assembly_qc: 'Assembly QC', public_variants: 'Public data: variants' }
 
 declare const __REVISION__: Revision
 
@@ -86,8 +89,26 @@ function Editor() {
   const file = useRef<HTMLInputElement>(null)
 
   const errors = useMemo(() => (graph.nodes.length ? validate(graph, catalogue).errors : ['Add an input (samplesheet or public reads) and some tools, or start from a workflow.']), [graph])
-  const code = useMemo(() => (preview && !errors.length ? generate(graph, catalogue, sources, testData).files['main.nf'] : ''), [graph, errors, preview])
-  const record = useMemo(() => (errors.length ? undefined : tested[fingerprint(graph, catalogue, sources, testData)]), [graph, errors])
+  const [chosen, setChosen] = useState<Manager>(() => { try { return localStorage.getItem(MANAGER_STORE) === 'snakemake' ? 'snakemake' : 'nextflow' } catch { return 'nextflow' } })
+  useEffect(() => { try { localStorage.setItem(MANAGER_STORE, chosen) } catch { /* not saved */ } }, [chosen])
+  // Pipelines of converted tools are built by the generators reading spec/tools, which offer both managers.
+  const spec = useMemo(() => {
+    if (errors.length) return { reason: '' }
+    const converted = toSpecGraph(graph)
+    if ('reason' in converted) return converted
+    try {
+      const revision = __REVISION__
+      return { files: { nextflow: specProject('nextflow', graph, tools, revision), snakemake: specProject('snakemake', graph, tools, revision) } }
+    } catch (error) {
+      return { reason: (error as Error).message }
+    }
+  }, [graph, errors])
+  const manager: Manager = 'files' in spec ? chosen : 'nextflow'
+  const code = useMemo(() => {
+    if (!preview || errors.length) return ''
+    return 'files' in spec ? spec.files[manager][MAIN_FILE[manager]] : generate(graph, catalogue, sources, testData).files['main.nf']
+  }, [graph, errors, preview, spec, manager])
+  const record = useMemo(() => (errors.length || 'files' in spec ? undefined : tested[fingerprint(graph, catalogue, sources, testData)]), [graph, errors, spec])
   const testedNote = record && `This exact code ran to completion (${record.tasks} tasks, ${record.date}, Nextflow ${record.nextflow}, ${record.installer}, -profile ${record.profile}) on small public data. The results were not checked for correctness.`
 
   useEffect(() => setNodes((previous) => toView(graph, errors, selected, previous)), [graph, errors, selected])
@@ -201,6 +222,17 @@ function Editor() {
           <option value="" disabled>Start from a workflow…</option>
           {Object.keys(templates).map((t) => <option key={t} value={t}>{TEMPLATE_NAMES[t] ?? t}</option>)}
         </select>
+        <select aria-label="Workflow manager" value={manager} onChange={(e) => setChosen(e.target.value as Manager)}
+          title={'reason' in spec && spec.reason ? `Snakemake is not available: ${spec.reason}` : 'Workflow manager of the downloaded project'}>
+          <option value="nextflow">{MANAGERS.nextflow}</option>
+          <option value="snakemake" disabled={!('files' in spec)}>{MANAGERS.snakemake}</option>
+        </select>
+        {'files' in spec && (
+          <select aria-label="Read layout" value={graph.readLayout ?? 'paired'} onChange={(e) => setGraph((g) => ({ ...g, readLayout: e.target.value as 'single' | 'paired' }))}>
+            <option value="paired">Paired-end reads</option>
+            <option value="single">Single-end reads</option>
+          </select>
+        )}
         <button type="button" onClick={() => setFinding(true)}>Find <kbd>{SHORTCUT}</kbd></button>
         <button type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">Undo</button>
         <button type="button" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">Redo</button>
@@ -217,9 +249,9 @@ function Editor() {
           type="button"
           className="primary"
           disabled={errors.length > 0}
-          onClick={() => downloadProject(graph).catch((e) => setMessage(`Download failed: ${e.message}`))}
+          onClick={() => downloadProject(graph, manager).catch((e) => setMessage(`Download failed: ${e.message}`))}
         >
-          Download Nextflow project
+          Download {MANAGERS[manager]} project
         </button>
       </header>
 
@@ -265,7 +297,7 @@ function Editor() {
           <Background gap={24} />
           <Controls showInteractive={false} />
         </ReactFlow>
-        {preview && <CodeView code={code} node={graph.nodes.find((n) => n.id === selected)} jump={jump} onClose={() => setPreview(false)} />}
+        {preview && <CodeView code={code} file={MAIN_FILE[manager]} node={graph.nodes.find((n) => n.id === selected)} jump={jump} onClose={() => setPreview(false)} />}
         {message && <div className="toast" role="status">{message}<button type="button" onClick={() => setMessage('')} aria-label="Dismiss">×</button></div>}
       </main>
 
@@ -280,6 +312,7 @@ function Editor() {
             <>
               <p className="ready">All connections are complete.</p>
               <p className="muted">{testedNote ?? 'Not tested: this exact combination of steps and settings has not been run.'}</p>
+              <p className="muted">{'files' in spec ? 'Available for Nextflow and Snakemake (new generators, in development).' : `Snakemake is not available: ${spec.reason}.`}</p>
             </>
           )}
           <p className="muted">Matching data types does not make a pipeline scientifically sound: check the steps and settings. Your pipeline stays in this browser; nothing is uploaded.</p>
@@ -294,7 +327,7 @@ function Editor() {
               ))}
             </tbody>
           </table>
-          <p className="muted">Test runs on small public data. Other versions may work but have not been tried. * Run with the command-line generator, which this editor does not offer yet (it downloads Nextflow projects only). Snakemake needs conda 24.7.1 or later.</p>
+          <p className="muted">Test runs on small public data. Other versions may work but have not been tried. * Run with the new generators, which build pipelines of fastp, BWA mem and MultiQC only; the run was started from the command line. Snakemake needs conda 24.7.1 or later.</p>
         </section>
         <footer className="legal muted">
           <p><strong>In active development:</strong> tools, settings and generated code can change at any time. Check every pipeline before you rely on it.</p>

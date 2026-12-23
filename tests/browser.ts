@@ -3,7 +3,7 @@
 // SHOTS: directory for screenshots (default: build/shots).
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import * as model from '../src/editor/model.ts'
@@ -307,6 +307,34 @@ try {
   await handle.dblclick()
   assert.equal(await width(), 288)
   console.log('PASS panel width')
+
+  // converted tools: the manager can be chosen, and the download follows it
+  {
+    const p = await open(1700, 1000)
+    const manager = p.getByLabel('Workflow manager')
+    await p.getByLabel('Start from a workflow').selectOption('short_reads')
+    assert.equal(await manager.locator('option[value=snakemake]').isDisabled(), true, 'unconverted tools: Nextflow only')
+    await p.getByLabel('Start from a workflow').selectOption('trim_align')
+    await manager.selectOption('snakemake')
+    await p.getByRole('button', { name: 'Code', exact: true }).click()
+    assert.match(await p.locator('.code-body').innerText(), /rule trim:[\s\S]*rule align:/)
+    await p.locator('.react-flow__node[data-id="align"]').dispatchEvent('click')
+    await p.waitForTimeout(700)
+    assert.match((await p.locator('.code-body li.marked').allInnerTexts()).join('\n'), /^\d+\s*rule align:/)
+    await p.screenshot({ path: join(shots, '13-snakemake.png') })
+    for (const [choice, main] of [['snakemake', 'Snakefile'], ['nextflow', 'main.nf']] as const) {
+      await manager.selectOption(choice)
+      const button = p.getByRole('button', { name: `Download ${choice === 'snakemake' ? 'Snakemake' : 'Nextflow'} project` })
+      const [got] = await Promise.all([p.waitForEvent('download'), button.click()])
+      const files = unzipSync(readFileSync(await got.path()))
+      assert.ok(files[`trim-align/${main}`], `${choice}: ${main}`)
+      writeFileSync(join(shots, `trim-align-${choice}.zip`), readFileSync(await got.path()))
+    }
+    await p.getByLabel('Read layout').selectOption('single')
+    await p.waitForTimeout(300)
+    assert.doesNotMatch(await p.locator('.code-body').innerText(), /_R2/)
+    console.log('PASS Nextflow or Snakemake for converted tools')
+  }
 
   const phone = await open(390, 800)
   await phone.getByLabel('Start from a workflow').selectOption('read_qc')

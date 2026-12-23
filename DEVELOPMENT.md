@@ -73,7 +73,9 @@ A difference is explained and written down, or the manager is not released.
 - Each tool keeps its own licence; a tool whose licence restricts use is not added without saying so to the user of the builder.
 
 ## 8. Not yet in place
-- The editor and `src/cli.ts` do not use `spec/`; only `src/cli-spec.ts` does.
+- The editor uses `spec/` only for pipelines made entirely of converted tools (`src/generator/spec/convert.ts`); every other pipeline, and
+  `src/cli.ts`, use the old generator. Remove a tool from that table if its definition stops matching the editor's catalogue entry
+  (ports and option keys), which no test checks yet.
 - No lock files in `spec/`; no test checks `tool.yml` against the schema.
 - One run with environments built from `environment.yml` (2026-12-23): public HG002 reads (chr20:10,000,000-10,200,000), paired-end,
   Nextflow 25.04.6 with mamba and Snakemake 9.27.2 with conda 26.7.3. Trimmed reads, alignment records and MultiQC general statistics
@@ -81,4 +83,4 @@ A difference is explained and written down, or the manager is not released.
   Single-end and a tool used twice have run only with unpinned local versions on synthetic data.
 - No stub or real-run script for these generators; `tests/compare.sh` is run by hand.
 - Public data input, lane merging and scatter are not supported by these generators.
-- The browser download would have to keep `*.sh` executable for Nextflow.
+- Downloads from the new generators are not fingerprinted, so the editor shows them as "Not tested".

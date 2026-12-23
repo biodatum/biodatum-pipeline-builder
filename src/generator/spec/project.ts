@@ -1,0 +1,23 @@
+// The downloadable project of the generators reading spec/tools; used by the editor and the tests.
+import { generatedBy, type Revision } from '../assemble.ts'
+import type { Graph } from '../types.ts'
+import { toSpecGraph } from './convert.ts'
+import { nextflow } from './nextflow.ts'
+import { plan, type Tools } from './plan.ts'
+import { snakemake } from './snakemake.ts'
+
+export type Manager = 'nextflow' | 'snakemake'
+export const MANAGERS: Record<Manager, string> = { nextflow: 'Nextflow', snakemake: 'Snakemake' }
+/** The file shown in the code view. */
+export const MAIN_FILE: Record<Manager, string> = { nextflow: 'main.nf', snakemake: 'Snakefile' }
+
+/** Files of the project for an editor graph; throws if the graph cannot be built (see toSpecGraph). */
+export function specProject(manager: Manager, graph: Graph, tools: Tools, revision: Revision): Record<string, string> {
+  const converted = toSpecGraph(graph)
+  if ('reason' in converted) throw new Error(converted.reason)
+  const files = (manager === 'nextflow' ? nextflow : snakemake)(plan(converted.graph, tools))
+  files['README.md'] += generatedBy(revision)
+  // the editor's own graph, so that the pipeline can be opened again
+  files['pipeline.graph.json'] = JSON.stringify({ ...graph, layout: undefined }, null, 2) + '\n'
+  return files
+}

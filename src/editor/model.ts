@@ -216,6 +216,7 @@ export function parseGraph(data: unknown, catalogue: Catalogue): Graph {
     version: 1,
     name: text(data.name, 'name'),
     description: typeof data.description === 'string' ? data.description : '',
+    ...(data.readLayout === 'single' || data.readLayout === 'paired' ? { readLayout: data.readLayout } : {}),
     nodes,
     edges: [],
     layout: {},

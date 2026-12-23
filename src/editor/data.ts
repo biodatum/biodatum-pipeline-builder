@@ -5,10 +5,14 @@ import learnJson from '../../catalogue/learn.json'
 import sourcesJson from '../../catalogue/sources.json'
 import testDataJson from '../../catalogue/testdata.json'
 import testedJson from '../../catalogue/tested.json'
+import type { Tools } from '../generator/spec/plan.ts'
+import toolsJson from './generated/tools.json'
 
 const specs = Object.values(import.meta.glob('../../catalogue/modules/*.json', { eager: true, import: 'default' })) as ModuleSpec[]
 export const catalogue: Catalogue = Object.fromEntries(specs.map((s) => [s.id, s]))
 export const sources: Sources = sourcesJson
+/** Tool definitions of spec/tools (written by scripts/bundle-modules.ts). */
+export const tools = toolsJson as unknown as Tools
 /** Tools that have a page on learn.biodatum.io: module id -> address. Add a line only once the page is live. */
 // For local work, VITE_LEARN_URL=http://localhost:4321 points the links at a local copy of the learn site.
 const LEARN = import.meta.env.VITE_LEARN_URL

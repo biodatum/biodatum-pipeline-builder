@@ -22,13 +22,15 @@ for s in s1 s2; do
 done
 echo ">chr" > genome.fasta
 touch genome.fai genome.yak
+mkdir genome.bwa_index
+touch genome.bwa_index/genome.amb
 
 failed=0
 for template in ../../../templates/*.json ../../../tests/graphs/*.json; do
     name=$(basename "$template" .json)
     node ../../../src/cli.ts "$template" "$work/$name" > /dev/null
     extra=()
-    for param in fasta fai yak; do
+    for param in fasta fai yak bwa_index; do
         if grep -q "\"param\": \"$param\"" "$template"; then extra+=("--$param" "$work/data/genome.$param"); fi
     done
     if (cd "$work/$name" && PATH="$work/shims:$PATH" "$NXF" -q run main.nf -stub-run -ansi-log false \

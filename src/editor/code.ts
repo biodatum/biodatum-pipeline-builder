@@ -1,12 +1,12 @@
-// Highlighting and section lookup for the generated main.nf; no UI.
+// Highlighting and section lookup for the generated main.nf or Snakefile; no UI.
 import type { GraphNode } from '../generator/types.ts'
 
 export type Kind = 'comment' | 'string' | 'keyword' | 'process' | 'channel' | 'method' | 'number' | ''
 export interface Token { text: string; kind: Kind }
 
-// Enough for the Groovy the generator writes: one line at a time, no multi-line strings or block comments.
+// Enough for the Groovy and Python the generators write: one line at a time, no multi-line strings or block comments.
 const KINDS: Kind[] = ['comment', 'string', 'keyword', 'process', 'channel', 'method', 'number']
-const PATTERN = /(\/\/.*$|^#!.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(include|workflow|from|if|def|as|new|true|false|null|error)\b|\b([A-Z][A-Z0-9_]{2,})\b|(\bparams\.\w+|\bch_\w+|\bchannel\b)|((?<=\.)[a-zA-Z]\w*(?=\s*[({]))|\b(\d+)\b/g
+const PATTERN = /(\/\/.*$|^\s*#.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(include|workflow|from|if|def|as|new|true|false|null|error|rule|import|for|in|raise|not|lambda)\b|\b([A-Z][A-Z0-9_]{2,})\b|(\bparams\.\w+|\bch_\w+|\bchannel\b)|((?<=\.)[a-zA-Z]\w*(?=\s*[({]))|\b(\d+)\b/g
 
 export function highlight(line: string): Token[] {
   const tokens: Token[] = []
@@ -27,6 +27,11 @@ export function section(code: string, node: GraphNode): [number, number] | null 
   const blockEnd = (start: number) => {
     const blank = find((l) => l === '', start)
     return (blank < 0 ? lines.length : blank) - 1
+  }
+  if (lines.some((l) => l === 'rule all:')) {
+    const begins = node.type === 'module' ? `rule ${node.id}:` : node.type === 'reference' ? 'for key in [' : 'SAMPLES = {}'
+    const start = find((l) => l.startsWith(begins))
+    return start < 0 ? null : [start, blockEnd(start)]
   }
   if (node.type === 'module') {
     const start = find((l) => l.startsWith(`// ${node.id}: `))

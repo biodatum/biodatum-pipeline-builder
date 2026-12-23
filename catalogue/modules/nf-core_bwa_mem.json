@@ -32,7 +32,8 @@
           "accepts": [
             "fasta",
             "assembly"
-          ]
+          ],
+          "optional": true
         }
       ]
     },

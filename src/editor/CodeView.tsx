@@ -18,6 +18,8 @@ function restore(): number {
 
 interface Props {
   code: string
+  /** Name of the file shown. */
+  file: string
   /** The selected node, whose part of the code is marked. */
   node: GraphNode | undefined
   /** Changes with every click on a node, so that clicking it again scrolls back. */
@@ -25,7 +27,7 @@ interface Props {
   onClose: () => void
 }
 
-export function CodeView({ code, node, jump, onClose }: Props) {
+export function CodeView({ code, file, node, jump, onClose }: Props) {
   const [size, setSize] = useState(restore)
   const body = useRef<HTMLDivElement>(null)
   useEffect(() => { try { localStorage.setItem(STORE, String(size)) } catch { /* not saved */ } }, [size])
@@ -46,7 +48,7 @@ export function CodeView({ code, node, jump, onClose }: Props) {
   return (
     <section className="code" aria-label="Code">
       <div className="code-bar" role="toolbar" aria-label="Code view">
-        <strong>main.nf</strong>
+        <strong>{file}</strong>
         <span className="code-where">{node && code ? (range ? `${node.id}: lines ${range[0] + 1}–${range[1] + 1}` : `${node.id} is not used in the code`) : 'Click a step to jump to its code'}</span>
         <button type="button" onClick={() => resize(-1)} disabled={size <= SMALLEST} aria-label="Smaller text">A−</button>
         <button type="button" onClick={() => setSize(DEFAULT)} aria-label="Reset text size">{size} px</button>

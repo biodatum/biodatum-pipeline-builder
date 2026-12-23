@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { nextflow } from '../src/generator/spec/nextflow.ts'
+import { toSpecGraph } from '../src/generator/spec/convert.ts'
+import { specProject } from '../src/generator/spec/project.ts'
 import { plan } from '../src/generator/spec/plan.ts'
 import { snakemake } from '../src/generator/spec/snakemake.ts'
 import { loadTools } from '../src/load-tools.ts'
@@ -76,4 +78,12 @@ test('every recorded run has its versions listed for the site', () => {
   const records = Object.values(JSON.parse(readFileSync(new URL('../catalogue/tested.json', import.meta.url), 'utf8'))) as { nextflow: string; installer: string }[]
   for (const r of records)
     assert.ok(testedVersions.some((v) => v.generator === 'editor' && v.manager === 'Nextflow' && v.version === r.nextflow && v.installer === r.installer), `${r.nextflow} ${r.installer}`)
+})
+
+test('the editor workflow converts and builds for both managers; others say why not', () => {
+  const template = (name: string) => JSON.parse(readFileSync(new URL(`../templates/${name}.json`, import.meta.url), 'utf8')) as Graph
+  for (const manager of ['nextflow', 'snakemake'] as const)
+    assert.ok(specProject(manager, template('trim_align'), tools, { hash: '', date: '', modified: false })['pipeline.graph.json'].includes('nf-core/fastp'))
+  const short = toSpecGraph(template('short_reads'))
+  assert.ok('reason' in short && /not converted yet: .*nf-core\/bwa\/index/.test(short.reason))
 })

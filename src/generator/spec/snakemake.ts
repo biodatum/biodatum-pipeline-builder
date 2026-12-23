@@ -92,7 +92,12 @@ ${Object.entries(spec.report_versions).map(([t, cmd], k) =>
 `
 }
 
+// step names that would clash with a rule of the Snakefile or are not allowed as a rule name
+const RESERVED = /^(all|versions_.*|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield)$/
+
 export function snakemake(plan: Plan): Record<string, string> {
+  const clash = plan.steps.find((s) => RESERVED.test(s.id))
+  if (clash) throw new Error(`rename the step "${clash.id}": Snakemake cannot use this name`)
   const targets = plan.steps.flatMap((step) => [
     ...step.outputs.flatMap((o) => o.names.map((n) => {
       const path = py(outputPath(step, n))
