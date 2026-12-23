@@ -1,3 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
 # Inputs are linked under the sample name so that reports are labelled with it.
 T=$(( THREADS - 1 )); [[ -z $IN_READS2 ]] || T=$(( THREADS - 2 )); (( T >= 2 )) || T=2   # fastp's reader threads come on top
 adapters=(); [[ -z $IN_ADAPTERS ]] || adapters=(--adapter_fasta "$IN_ADAPTERS")

@@ -84,6 +84,8 @@ export interface Graph {
   version: 1
   name: string
   description?: string
+  /** Layout of the short reads of every sample; used by the generators in spec/ (default: paired). */
+  readLayout?: 'single' | 'paired'
   nodes: GraphNode[]
   edges: Edge[]
   /** Node positions in the editor; ignored by the generator. */

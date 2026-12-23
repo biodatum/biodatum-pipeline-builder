@@ -1,3 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
 index=$(find -L "$IN_INDEX" -name '*.amb' | sed 's/\.amb$//')
 [[ -n $index ]] || { echo "no BWA index in $IN_INDEX" >&2; exit 1; }
 

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "trim-align-report",
+  "description": "Trim short reads, align them and combine the reports.",
+  "readLayout": "paired",
+  "nodes": [
+    { "id": "samples", "type": "samples", "columns": ["reads"] },
+    { "id": "index", "type": "reference", "dataType": "bwa_index", "param": "bwa_index" },
+    { "id": "trim", "type": "module", "module": "fastp", "options": { "length_required": 50 } },
+    { "id": "align", "type": "module", "module": "bwa_mem", "options": { "seed_length": 21 } },
+    { "id": "report", "type": "module", "module": "multiqc" }
+  ],
+  "edges": [
+    { "from": "samples.reads", "to": "trim.reads" },
+    { "from": "trim.reads", "to": "align.reads" },
+    { "from": "index.file", "to": "align.index" },
+    { "from": "trim.json", "to": "report.reports" }
+  ]
+}

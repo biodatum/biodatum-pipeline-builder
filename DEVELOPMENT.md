@@ -70,6 +70,10 @@ A difference is explained and written down, or the manager is not released.
 - Each tool keeps its own licence; a tool whose licence restricts use is not added without saying so to the user of the builder.
 
 ## 8. Not yet in place
-- The generators do not read `spec/`; no lock files there; no test checks `tool.yml` against the schema.
-- The three draft tools have run only with unpinned local versions.
-- No comparison script.
+- The editor and `src/cli.ts` do not use `spec/`; only `src/cli-spec.ts` does.
+- No lock files in `spec/`; no test checks `tool.yml` against the schema.
+- The generated pipelines have run only with unpinned local tool versions on synthetic data (Nextflow and Snakemake 7.32.4), never
+  with environments built from `environment.yml`, and not with a current Snakemake.
+- No stub or real-run script for them, and no comparison script (section 5 was checked by hand on 2026-12-23).
+- Public data input, lane merging and scatter are not supported by these generators.
+- The browser download would have to keep `*.sh` executable for Nextflow.
