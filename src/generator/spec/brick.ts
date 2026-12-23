@@ -3,7 +3,16 @@
 import { stringify } from 'yaml'
 import type { Tool } from './plan.ts'
 
-export interface BrickInput { name: string; input: string; description: string; pattern: string }
+export interface BrickInput {
+  name: string
+  input: string
+  description: string
+  pattern: string
+  /** The channel may hold several files, which the tool takes as one comma-separated list. */
+  list?: boolean
+  /** Folder pattern the files are staged under, to keep equal names apart. */
+  stage?: string
+}
 export interface Brick {
   module: string
   label: string
@@ -16,7 +25,7 @@ export interface Brick {
   methods: string
   command: string
   inputs: BrickInput[][]
-  outputs: { emit: string; file: string; description: string }[]
+  outputs: { emit: string; file: string; description: string; pattern?: string; optional?: boolean }[]
 }
 
 const comment = (text: string) => text.split('\n').map((l) => `//   ${l}`).join('\n')
@@ -27,7 +36,7 @@ const meta = (i: number) => (i ? `meta${i + 1}` : 'meta')
 function template(tool: Tool, brick: Brick): string {
   const files = brick.inputs.flat()
   for (const input of tool.spec.inputs) {
-    if (input.files !== 'one' || input.optional) throw new Error(`${tool.spec.id}: the brick export handles required single files only, not "${input.id}"`)
+    if (input.files !== 'one' && input.files !== 'reads') throw new Error(`${tool.spec.id}: the brick export cannot handle the input "${input.id}"`)
     if (files.filter((f) => f.input === input.id).length !== 1) throw new Error(`${tool.spec.id}: brick.yml has to name the input "${input.id}" once`)
   }
   const body = tool.script.replace(/^#!.*\n/, '')
@@ -37,15 +46,32 @@ function template(tool: Tool, brick: Brick): string {
   const read = (name: string) => new RegExp(`\\$\\{?${name}\\b`).test(body)
   const variables = [
     ['SAMPLE', '"${meta.id}"'], ['PREFIX', '"${prefix}"'], ['THREADS', '${task.cpus}'], ['MEMORY_MB', '${task.memory ? task.memory.toMega() : 4096}'],
-    ...files.map((f) => [`IN_${f.input.toUpperCase()}`, `"\${${f.name}}"`]),
+    ...files.flatMap((f) => {
+      const { files: kind, optional } = tool.spec.inputs.find((i) => i.id === f.input)!
+      // an input that is not given arrives as an empty list
+      const value = f.list || kind === 'reads' ? `"\${[${f.name}].flatten().join(',')}"` : optional ? `"\${${f.name} ?: ''}"` : `"\${${f.name}}"`
+      const variable = `IN_${f.input.toUpperCase()}`
+      // paired read files are all given in the first variable
+      return kind === 'reads' ? [[`${variable}1`, value], [`${variable}2`, "''"]] : [[variable, value]]
+    }),
   ].filter(([name]) => read(name))
   return `#!/usr/bin/env bash\n${variables.map(([name, value]) => `${name}=${value}`).join('\n')}\n${escaped}`
+}
+
+/** Empty files where the outputs would be; folders of optional outputs exist too. */
+function stubLines(brick: Brick): string {
+  const paths = brick.outputs.map((o) => o.file.replace('{prefix}', '${prefix}'))
+  const folders = [...new Set(paths.filter((p) => p.includes('/')).map((p) => p.slice(0, p.lastIndexOf('/'))))]
+  const files = paths.filter((p) => !p.includes('*'))
+  // folders that hold no other folder of the list are enough for mkdir -p
+  const leaves = folders.filter((f) => !folders.some((g) => g.startsWith(`${f}/`)))
+  return [...(leaves.length ? [`    mkdir -p ${leaves.join(' ')}`] : []), `    touch ${files.join(' ')}`].join('\n')
 }
 
 function mainNf(tool: Tool, brick: Brick): string {
   const [name, ...sub] = brick.module.split('/')
   const image = brick.container
-  const inputs = brick.inputs.map((channel, i) => `    tuple val(${meta(i)}), ${channel.map((f) => `path(${f.name})`).join(', ')}`)
+  const inputs = brick.inputs.map((channel, i) => `    tuple val(${meta(i)}), ${channel.map((f) => (f.stage ? `path(${f.name}, stageAs: '${f.stage}')` : `path(${f.name})`)).join(', ')}`)
   const file = (o: Brick['outputs'][number]) => `"${o.file.replace('{prefix}', '${prefix}')}"`
   const versions = Object.entries(tool.spec.report_versions).map(([t, cmd]) =>
     `    tuple val("\${task.process}"), val('${t}'), eval('${cmd.replace(/[\\']/g, '\\$&')}'), emit: versions_${t}, topic: versions`)
@@ -66,7 +92,7 @@ process ${processName([name, ...sub].join('/'))} {
 ${inputs.join('\n')}
 
     output:
-${[...brick.outputs.map((o) => `    tuple val(meta), path(${file(o)}), emit: ${o.emit}`), ...versions].join('\n')}
+${[...brick.outputs.map((o) => `    tuple val(meta), path(${file(o)}), emit: ${o.emit}${o.optional ? ', optional: true' : ''}`), ...versions].join('\n')}
 
     when:
     task.ext.when == null || task.ext.when
@@ -80,7 +106,7 @@ ${[...brick.outputs.map((o) => `    tuple val(meta), path(${file(o)}), emit: ${o
     stub:
     prefix = task.ext.prefix ?: "\${meta.id}"
     """
-    touch ${brick.outputs.map((o) => o.file.replace('{prefix}', '${prefix}')).join(' ')}
+${stubLines(brick)}
     """
 }
 `
@@ -105,7 +131,7 @@ function metaYml(tool: Tool, brick: Brick): string {
     } }],
     input: brick.inputs.map((channel, i) => [{ [meta(i)]: map }, ...channel.map((f) => ({ [f.name]: file(f.description, f.pattern) }))]),
     output: {
-      ...Object.fromEntries(brick.outputs.map((o) => [o.emit, [[{ meta: map }, { [o.file.replace('{prefix}', '${prefix}')]: file(o.description, `*${o.file.replace('{prefix}', '')}`) }]]])),
+      ...Object.fromEntries(brick.outputs.map((o) => [o.emit, [[{ meta: map }, { [o.file.replace('{prefix}', '${prefix}')]: file(o.description, o.pattern ?? `*${o.file.replace('{prefix}', '')}`) }]]])),
       ...Object.fromEntries(versions.map((v, i) => [`versions_${names[i]}`, [v]])),
     },
     topics: { versions },
