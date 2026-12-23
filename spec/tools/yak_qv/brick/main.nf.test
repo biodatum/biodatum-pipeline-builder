@@ -84,4 +84,33 @@ nextflow_process {
             assert snapshot(process.out.qv, process.out.findAll { key, val -> key.startsWith("versions") }).match()
         }
     }
+
+    // the answer is known: 100 substitutions in 100 kb are QV 30 (data/make_data.py)
+    test("synthetic - known error rate") {
+
+        tag "truth"
+
+        when {
+            params {
+                module_args = ''
+            }
+            process {
+                """
+                input[0] = [
+                    [ id:'synthetic' ],
+                    file("${moduleTestDir}/data/assembly.fa.gz", checkIfExists: true),
+                    file("${moduleTestDir}/data/reads.yak", checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            def qv = path(process.out.qv[0][1]).readLines().find { it.startsWith("QV\t") }.split("\t")
+            // raw and coverage-adjusted value
+            assert Math.abs(qv[1].toDouble() - 30) < 0.5
+            assert Math.abs(qv[2].toDouble() - 30) < 0.5
+        }
+    }
 }
