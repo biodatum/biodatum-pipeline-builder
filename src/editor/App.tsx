@@ -328,7 +328,7 @@ function Editor() {
           <button type="button" className="icon" onClick={() => file.current?.click()} aria-label="Open" title="Open a saved pipeline, a downloaded project (.zip), its main.nf or Snakefile"><OpenIcon /></button>
           <input ref={file} type="file" hidden onChange={(e) => openFile(e.target)} />
           <button type="button" className="icon" onClick={() => save(`${graph.name}.graph.json`, JSON.stringify(graph, null, 2) + '\n', 'application/json')} aria-label="Save" title="Save the pipeline to a file"><SaveIcon /></button>
-          <button type="button" className="icon" onClick={share} disabled={!graph.nodes.length} aria-label="Share" title="Copy a link to this pipeline"><ShareIcon /></button>
+          <button type="button" className="icon" onClick={share} disabled={!graph.nodes.length} aria-label="Share" title="Share this pipeline/workflow"><ShareIcon /></button>
           <button type="button" className="icon" onClick={() => (!graph.nodes.length || confirm('Remove all steps?')) && load(model.emptyGraph())} aria-label="Clear" title="Remove all steps"><ClearIcon /></button>
           <span className="divider" />
           <button type="button" onClick={() => setFinding(true)}>Find <kbd>{SHORTCUT}</kbd></button>
