@@ -102,7 +102,10 @@ Snakemake: the job's log) and that the Methods text describes what ran.
 (`nextflow run main.nf -profile test,mamba`; `snakemake --use-conda --cores 4 --configfile test/config.yaml`). *Expected:* all
 tasks finish for both. Then run one of them on a small data set of your own that is public.
 
-**B7. Export CLI.** Load any workflow, press **Export CLI**, read the script. It writes each tool's script into a folder under `work/` and runs it; results go to `results/`. *Question:* could you follow it and run it on your own files?
+**B7. Export CLI.** Load **Short reads: variants**, press **Export CLI**, read the top of the script, then run it on a folder of
+`<sample>_R1.fastq.gz` / `<sample>_R2.fastq.gz` files or on a samplesheet (set `FASTA=` first; the tools must be installed in the listed
+versions). *Expected:* it prints the samples it found and writes `results/`. Misnamed files and missing mates stop it with a message.
+*Question:* is the script something you would hand to a colleague?
 
 ## Part C. Open questions
 

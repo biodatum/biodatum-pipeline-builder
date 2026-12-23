@@ -44,7 +44,7 @@ test('only a plain, limited region and fraction are accepted: they end up in com
 
 test('the command line fetches the data and then uses it', () => {
   const text = script(graph, tools)
-  assert.match(text, /SAMPLE=HG002/)
+  assert.match(text, /SAMPLES=\(HG002\)/)
   assert.match(text, /REGION='chr20:10000000-10200000'\nKEEP_FRACTION='0\.5'/)
   assert.match(text, /ARGS='https:\/\/[^\n]* '"\$REGION"' '"\$KEEP_FRACTION"' 7'/)
   assert.match(text, /IN_READS1="\$OUT\/public\/\$\{SAMPLE\}_R1\.fastq\.gz"/)

@@ -19,7 +19,7 @@ npm test                                        # unit tests
 npm run test:browser                            # build, then drive the editor in Chromium
 NXF=nextflow npm run test:stub                  # stub-run every template and test graph
 NXF=nextflow tests/realrun.sh <run dir>         # test profiles with real tools (PROFILE=mamba|conda); checks outputs (tests/check-outputs.ts); records successful runs
-tests/exportrun.sh <run dir> <template> <conda cache>   # runs the 'Export CLI' script of a workflow with real tools on the test data
+tests/exportrun.sh <run dir> <template|graph.json> <conda cache>   # runs the 'Export CLI' script with real tools on all test samples
 ```
 Node >= 22.18 (runs TypeScript directly); dependencies pinned in `package.json`. Nextflow >= 25.04. The generator itself has no dependencies.
 
@@ -49,7 +49,7 @@ Node >= 22.18 (runs TypeScript directly); dependencies pinned in `package.json`.
 - `samtools flagstat` ran for real in `public_variants`: 41,552 reads, 99.8 % mapped.
 - `-profile test,conda` (fresh conda cache, `RECORD=0`): `assembly_qc` and `public_variants` pass, including the benchmark check. `read_qc` and `short_reads` were not run with conda. The generated projects have no container profile.
 - The "Export commands" script of `read_qc` ran to its end on the test data with the real tools (`tests/exportrun.sh`): 77 files, none empty. Not run for the other templates. (Script of the old, hand-written export.)
-- 2026-12-23, branch `dev`: "Export CLI" now runs each tool's `run.sh`. Its scripts for `read_qc`, `assembly_qc`, `short_reads` and `public_variants` ran on the test data (`tests/exportrun.sh`). Compared with the Snakemake test run, data files of `assembly_qc` and `short_reads` are identical at the same thread count; in `read_qc` only the order of filtered long reads and of ties in NanoStats differs; in `public_variants` only the VCF index, not compared by content. `trim_align` was not run (no test data).
+- 2026-12-23, branch `dev`: "Export CLI" runs each tool's `run.sh` for every sample. Its scripts for `read_qc`, `assembly_qc`, `short_reads`, `public_variants` and two other designs ran on the test data (`tests/exportrun.sh`), and folder input was run for `short_reads`. Compared with the Snakemake test runs at the same thread count, the files compared (logs, pictures, indexes and MultiQC's JSON and source list left out) are the same except for what follows from the order of multi-threaded `chopper` output. `trim_align` was not run (no test data).
 - 2026-12-21 (later): pin of `biodatum/nf-modules` moved to release v0.2.0 (9dd18de; Methods paragraphs, CI fixes); `assembly_qc` and `public_variants` re-run with `-profile test,mamba` and re-recorded. `tests/methods-source.test.ts` checks that every maintained module (biodatum/*, local/*) has a `// Methods:` paragraph that names the catalogue version and whose DOIs also appear in the catalogue methods text. nf-core modules keep their methods text in the catalogue.
 - Not tested: human-sized inputs (memory defaults unverified); other regions of HG002; other operating systems.
 
@@ -70,7 +70,7 @@ Node >= 22.18 (runs TypeScript directly); dependencies pinned in `package.json`.
 - Each step has common settings as form fields, a "Use default settings" switch (own values are kept but not applied) and "Extra arguments" for the rest. Only values that differ from the tool's own defaults are passed. The builder's own choices (chopper `-q 10 -l 500`, mosdepth `--no-per-base`, CRAQ `-x map-ont`) show as the default.
 - samtools, `bwa index` and the sequence dictionary have no settings.
 - Methods: draft text per step and for the pipeline; values come from the settings and some optional inputs, `[...]` is for the author, and a bold note says what it covers. No citations.
-- Command line: per step and for the pipeline; "Export CLI" writes a bash script for one sample that runs each tool's `spec/tools/<id>/run.sh` with the variables the projects set (`src/generator/commands.ts`).
+- Command line: per step and for the pipeline; "Export CLI" writes a bash script that takes a samplesheet (or, for one kind of file, a folder) and runs each tool's `spec/tools/<id>/run.sh` with the variables the projects set (`src/generator/commands.ts`). No resume, no parallel steps, tools installed by the user.
 - Extra arguments: a flag that has a field is refused in any known spelling; paths starting with "/" or containing ".." are refused; opening a file lists its extra arguments first. Relative names can still overwrite files in a step's work folder, including staged input links.
 - Undo/redo (buttons, Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y), up to 100 steps, not kept after a reload.
 - Flags and defaults were read from the source of the pinned versions (fastp, mosdepth, chopper, NanoPlot, FastQC, bwa, part of Picard and GATK) or from local help of the same or an older version (GATK 4.6.1, Picard 3.3, yak 0.1, Inspector 1.3.1, CRAQ 1.0.9, MultiQC 1.34).

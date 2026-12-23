@@ -175,7 +175,7 @@ try {
   const [exported] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CLI' }).click()])
   assert.match(exported.suggestedFilename(), /\.commands\.sh$/)
   const script = readFileSync(await exported.path(), 'utf8')
-  assert.match(script, /^#!\/usr\/bin\/env bash[\s\S]*SAMPLE=sample1[\s\S]*--length_required 50[\s\S]*bwa mem[\s\S]*HaplotypeCaller/)
+  assert.match(script, /^#!\/usr\/bin\/env bash[\s\S]*INPUT=\$\{1:-[\s\S]*--length_required 50[\s\S]*bwa mem[\s\S]*HaplotypeCaller/)
   console.log('PASS settings and methods')
   console.log('PASS command line and export')
 

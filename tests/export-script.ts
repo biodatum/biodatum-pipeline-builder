@@ -1,11 +1,12 @@
 // Usage: node tests/export-script.ts <template.json> <data directory> <conda cache directory>
-// stdout: the shell script, each step with the environment of its tool from the cache; writes <data directory>/variables.tsv: the addresses of the test data for the script's variables
+// stdout: the shell script, each step with the environment of its tool from the cache;
+// writes <data directory>/variables.tsv and samplesheet.urls.csv: the addresses of the test data
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { commandsOf, script } from '../src/generator/commands.ts'
 import { toSpecGraph } from '../src/generator/spec/convert.ts'
 import { plan } from '../src/generator/spec/plan.ts'
-import { testSet } from '../src/generator/spec/test.ts'
+import { testRows, testSet } from '../src/generator/spec/test.ts'
 import { loadTestData } from '../src/load.ts'
 import { loadTools } from '../src/load-tools.ts'
 
@@ -16,15 +17,9 @@ const converted = toSpecGraph(graph)
 if ('reason' in converted) throw new Error(converted.reason)
 const test = testSet(plan(converted.graph, tools), loadTestData())
 if (!test) throw new Error('no test data fits this template')
-// one sample that has every column, or else each column from the first sample that has it
-const complete = test.samples.find((s) => test.columns.every((c) => s[c]))
-const valueOf = (c: string) => (complete ?? test.samples.find((s) => s[c]))![c]
-const names: Record<string, string> = { fastq_1: 'READS_1', fastq_2: 'READS_2', long_reads: 'LONG_READS', assembly: 'ASSEMBLY' }
-const rows = [
-  ...test.columns.map((c) => [names[c], valueOf(c)]),
-  ...Object.entries(test.references).map(([param, url]) => [param.toUpperCase(), url]),
-]
-writeFileSync(join(data, 'variables.tsv'), rows.map((r) => r.join('\t') + '\n').join(''))
+// all samples of the test data, as in a test run of the projects
+if (test.columns.length) writeFileSync(join(data, 'samplesheet.urls.csv'), testRows(test))
+writeFileSync(join(data, 'variables.tsv'), Object.entries(test.references).map(([param, url]) => `${param.toUpperCase()}\t${url}\n`).join(''))
 /** An environment of the cache holding exactly the versions a tool pins. */
 function environmentOf(versions: Record<string, string>): string {
   const found = readdirSync(cache).filter((d) => d.startsWith('env-') && existsSync(join(cache, d, 'conda-meta'))).sort().find((d) => {
@@ -35,9 +30,6 @@ function environmentOf(versions: Record<string, string>): string {
   return join(cache, found, 'bin')
 }
 let text = script(graph, tools)
-// the sample's name in the test data, so that the files are named as in a test run of the projects
-const named = (complete ?? test.samples[0])?.sample
-if (named) text = text.replace(/^SAMPLE=.*$/m, `SAMPLE=${named}`)
 for (const { step } of commandsOf(graph, tools))
-  text = text.replace(`(cd work/${step.id} && env `, `(cd work/${step.id} && env PATH="${environmentOf(step.tool.versions)}:$PATH" `)
+  text = text.replace(new RegExp(`(\\(cd "?work/${step.id}(/\\$SAMPLE)?"? && env )`), `$1PATH="${environmentOf(step.tool.versions)}:$PATH" `)
 process.stdout.write(text)

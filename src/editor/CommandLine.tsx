@@ -19,7 +19,7 @@ export function CommandLine({ graph, node }: { graph: Graph; node?: string }) {
       <pre tabIndex={0}>{text}</pre>
       <small>
         The variables, then the script that the Nextflow and Snakemake projects run. <code>$NAMES</code> are your files or earlier results,
-        <code>&lt;name&gt;</code> is an input not yet connected. “Export CLI” writes a script that runs all steps for one sample.
+        <code>&lt;name&gt;</code> is an input not yet connected. “Export CLI” writes a script that runs all steps for all your samples.
       </small>
       <Copy text={text} label="Copy command" />
     </details>

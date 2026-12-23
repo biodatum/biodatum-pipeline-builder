@@ -100,18 +100,47 @@ export function commandText({ step, env }: StepCommand): string {
   return [`# ${step.tool.spec.id}: ${versions}`, ...env.filter(([, value]) => value !== '"$SAMPLE"').map(([name, value]) => `${name}=${value}`), ...linked, '', body.trim()].join('\n')
 }
 
-function block({ step, env }: StepCommand, planned: Plan): string {
-  const work = `work/${step.id}`
-  const stage = step.inputs.filter((i) => i.input.files === 'many').map(({ input, sources }) => {
-    const files = sources.flatMap((s) => filesOf(s, planned))
-    return `n=0; for f in ${files.join(' ')}; do n=$((n+1)); mkdir -p ${work}/in/${input.id}/$n; ln -s "$f" ${work}/in/${input.id}/$n/; done`
+/** Samplesheet column -> the array of the script that holds it, and the variable a step reads for one sample. */
+const SHEET: Record<string, { array: string; variable: string }> = {
+  fastq_1: { array: 'FASTQ_1', variable: 'READS_1' },
+  fastq_2: { array: 'FASTQ_2', variable: 'READS_2' },
+  long_reads: { array: 'LONG', variable: 'LONG_READS' },
+  assembly: { array: 'ASM', variable: 'ASSEMBLY' },
+}
+const arrayOf = (column: Column) => SHEET[column === 'reads' ? 'fastq_1' : column].array
+const indent = (lines: string[]) => lines.map((l) => `    ${l}`)
+
+/** The samples a step runs on, as a bash command that lists them. */
+const samplesOf = (columns: Column[]) => ['having', ...columns.map(arrayOf)].join(' ')
+
+/** The assignments of the current sample's files, for those the step reads. */
+function sampleFiles(sources: Source[], planned: Plan): string[] {
+  const columns = sources.flatMap((s) => (s.kind !== 'sample' ? [] : s.column === 'reads' ? (planned.paired ? ['fastq_1', 'fastq_2'] : ['fastq_1']) : [s.column]))
+  return [...new Set(columns)].map((c) => `${SHEET[c].variable}=\${${SHEET[c].array}[$SAMPLE]-}`)
+}
+
+/** An input with many files is collected from all samples before the step runs. */
+function collected(step: Step, planned: Plan): string[] {
+  return step.inputs.filter((i) => i.input.files === 'many').flatMap(({ input, sources }) => {
+    const list = `in_${input.id}`
+    return [`${list}=()`, ...sources.flatMap((source) => {
+      const add = `${list}+=(${filesOf(source, planned).join(' ')})`
+      const from = source.kind === 'step' ? planned.steps.find((s) => s.id === source.step)! : undefined
+      const columns = from ? (from.perSample ? from.columns : null) : source.kind === 'sample' ? [source.column] : null
+      return columns ? [`for SAMPLE in $(${samplesOf(columns)}); do`, ...indent([...sampleFiles([source], planned), add]), 'done'] : [add]
+    })]
   })
+}
+
+function block({ step, env }: StepCommand, planned: Plan): string {
+  const work = step.perSample ? `"work/${step.id}/$SAMPLE"` : `work/${step.id}`
+  const stage = step.inputs.filter((i) => i.input.files === 'many').map(({ input }) =>
+    `n=0; for f in "\${in_${input.id}[@]}"; do n=$((n+1)); mkdir -p ${work}/in/${input.id}/$n; ln -s "$f" ${work}/in/${input.id}/$n/; done`)
   const made = step.outputs.flatMap((o) => o.names.map((n) => `mv ${work}/"${n.replace('{prefix}', prefixOf(step))}" results/${step.folder}/`))
   // files that only some settings produce are kept if they are there; the rest of the name stays a pattern
   const extra = (step.tool.spec.extra_files ?? []).map((n) =>
     `for f in ${work}/${n.replace('{prefix}', `"${prefixOf(step)}"`)}; do [[ ! -e $f ]] || mv "$f" results/${step.folder}/; done`)
-  return [
-    `# ---- ${step.id}: ${step.tool.spec.id}`,
+  const run = [
     `mkdir -p ${work} results/${step.folder}`,
     ...stage,
     `cat > ${work}/run.sh <<'END_OF_STEP'`,
@@ -120,38 +149,114 @@ function block({ step, env }: StepCommand, planned: Plan): string {
     `(cd ${work} && env ${env.map(([name, value]) => `${name}=${value}`).join(' \\\n    ')} \\\n    bash run.sh)`,
     ...made,
     ...extra,
-  ].join('\n')
+  ]
+  // the lines of a heredoc stay where they are, so the loop is not indented
+  const body = step.perSample
+    ? [`for SAMPLE in $(${samplesOf(step.columns)}); do`, `echo "== ${step.id}: $SAMPLE"`, ...sampleFiles(step.inputs.flatMap((i) => (i.input.files === 'many' ? [] : i.sources)), planned), ...run, 'done']
+    : [`echo "== ${step.id}"`, ...run]
+  return [`# ---- ${step.id}: ${step.tool.spec.id}`, ...collected(step, planned), ...body].join('\n')
 }
 
-/** A shell script that runs the whole pipeline for one sample. */
+/** File names a folder may hold, when the pipeline reads one kind of file. */
+function fromFolder(planned: Plan): string | null {
+  if (planned.columns.length !== 1) return null
+  const [column] = planned.columns
+  const pairs = column === 'reads' && planned.paired
+  const endings = column === 'assembly' ? ['.fasta.gz', '.fa.gz', '.fasta', '.fa'] : ['.fastq.gz', '.fq.gz']
+  const pattern = pairs ? '<sample>_R1.fastq.gz and <sample>_R2.fastq.gz' : `<sample>${endings[0]}`
+  const take = pairs
+    ? `        case $name in
+            *_R1.fastq.gz) sample=\${name%_R1.fastq.gz}; add "$sample"; FASTQ_1[$sample]=$file
+                [[ -e $INPUT/\${sample}_R2.fastq.gz ]] || stop "$name has no \${sample}_R2.fastq.gz"
+                FASTQ_2[$sample]=$INPUT/\${sample}_R2.fastq.gz ;;
+            *_R2.fastq.gz) [[ -e $INPUT/\${name%_R2.fastq.gz}_R1.fastq.gz ]] || stop "$name has no _R1 file" ;;
+            *.fastq.gz|*.fq.gz) stop "$name is not named ${pattern}: rename it or use a samplesheet" ;;
+        esac`
+    : `        case $name in
+${column === 'reads' ? `            *_R2.fastq.gz) stop "$name looks like the second file of a pair, but this pipeline is single-end" ;;\n` : ''}${endings.map((e) => `            *${e}) sample=\${name%${e}}; add "$sample"; ${arrayOf(column)}[$sample]=$file ;;`).join('\n')}
+        esac`
+  return `# a folder: files named ${pattern}
+    for file in "$INPUT"/*; do
+        name=\${file##*/}
+${take}
+    done`
+}
+
+/** Reads the samples from a folder or a samplesheet, with the checks of the generated pipelines. */
+function readSamples(planned: Plan): string {
+  const columns = planned.columns.flatMap((c) => (c === 'reads' ? (planned.paired ? ['fastq_1', 'fastq_2'] : ['fastq_1']) : [c]))
+  const folder = fromFolder(planned)
+  // a step that needs several files of a sample stops the run if the sample has only some of them
+  const together = [...new Set(planned.steps.filter((s) => s.columns.length > 1).map((s) => `${s.id} ${s.columns.map(arrayOf).join(' ')}`))]
+  return `
+add() {
+    [[ $1 =~ ^[A-Za-z0-9._-]+$ ]] || stop "invalid sample name: '$1'"
+    [[ -z \${SEEN[$1]-} ]] || stop "sample '$1' appears twice"
+    SEEN[$1]=1; SAMPLES+=("$1")
+}
+# the steps run in other folders, so paths are made absolute
+absolute() { [[ -f $1 ]] || stop "file not found: $1"; realpath "$1"; }
+
+if [[ -d $INPUT ]]; then
+    ${folder ? `INPUT=$(realpath "$INPUT")\n    ${folder}` : 'stop "this pipeline reads several kinds of files: give a samplesheet"'}
+else
+    [[ -f $INPUT ]] || stop "not found: $INPUT"
+    header=
+    while IFS= read -r line || [[ -n $line ]]; do
+        line=\${line//[$' \\t\\r']/}
+        [[ -n $line ]] || continue
+        IFS=, read -r -a cells <<< "$line"
+        if [[ -z $header ]]; then header=1; names=("\${cells[@]}"); continue; fi
+        row=()
+        for i in "\${!names[@]}"; do row[\${names[i]}]=\${cells[i]-}; done
+        sample=\${row[sample]-}; add "$sample"
+        found=
+${columns.map((c) => `        if [[ -n \${row[${c}]-} ]]; then ${SHEET[c].array}[$sample]=$(absolute "\${row[${c}]}"); found=1; fi`).join('\n')}
+${planned.columns.length === 1 ? columns.map((c) => `        [[ -n \${row[${c}]-} ]] || stop "$sample has no ${c}"`).join('\n') : `        [[ -n $found ]] || stop "$sample has no files"`}
+${planned.columns.includes('reads') && planned.paired && planned.columns.length > 1 ? `        [[ -z \${FASTQ_1[$sample]-} && -z \${FASTQ_2[$sample]-} || -n \${FASTQ_1[$sample]-} && -n \${FASTQ_2[$sample]-} ]] || stop "$sample needs both fastq_1 and fastq_2"\n` : ''}${planned.columns.includes('reads') && !planned.paired ? `        [[ -z \${row[fastq_2]-} ]] || stop "$sample has fastq_2, but this pipeline is single-end"\n` : ''}    done < "$INPUT"
+fi
+(( \${#SAMPLES[@]} )) || stop "no samples in $INPUT"
+${together.map((t) => {
+    const [step, ...arrays] = t.split(' ')
+    return `for s in "\${SAMPLES[@]}"; do
+    n=0; for a in ${arrays.join(' ')}; do key="$a[$s]"; [[ -z \${!key-} ]] || n=$((n+1)); done
+    (( n == 0 || n == ${arrays.length} )) || stop "$s: step ${step} needs ${arrays.length} kinds of files"
+done\n`
+  }).join('')}`
+}
+
+/** A shell script that runs the whole pipeline, one step after the other. */
 export function script(graph: Graph, tools: Tools): string {
   const planned = planOf(graph, tools)
   const steps = commandsIn(planned, graph)
-  const files = [
-    ...planned.columns.flatMap((c): [string, string][] => (c === 'reads'
-      ? (planned.paired ? [1, 2] : [1]).map((n) => [`READS_${n}`, `/path/to/sample1_R${n}.fastq.gz`])
-      : [[COLUMN_FILES[c], c === 'assembly' ? '/path/to/sample1.fasta.gz' : '/path/to/sample1_long.fastq.gz']])),
-    ...planned.references.map((r): [string, string] => [r.param.toUpperCase(), `/path/to/${r.param}`]),
-  ]
+  const input = planned.columns.length > 0
+  const references = planned.references.map((r) => r.param.toUpperCase())
   const variables = [
-    `SAMPLE=${planned.fixedSamples[0] ?? 'sample1'}`,
-    ...files.map(([name, path]) => `${name}=${path}`),
+    ...(input ? [`INPUT=\${1:-/path/to/${fromFolder(planned) ? 'folder_or_samplesheet.csv' : 'samplesheet.csv'}}`] : []),
+    ...planned.references.map((r) => `${r.param.toUpperCase()}=/path/to/${r.param}`),
     ...planned.params.map((p) => `${p.name.toUpperCase()}=${quote(p.value)}`),
   ]
-  const tools_ = [...new Set(planned.steps.map((s) => s.tool))]
-  const versions = tools_.map((t) => `#   ${t.spec.id}: ${Object.entries(t.versions).map(([name, v]) => `${name} ${v}`).join(', ')}`)
-  const check = files.length
-    ? `\n# the files have to exist; the steps run in other folders, so their paths are made absolute
-for v in ${files.map(([name]) => name).join(' ')}; do
-    [[ -e \${!v} ]] || { echo "not found: $v=\${!v}" >&2; exit 1; }
+  const used = [...new Set(planned.steps.map((s) => s.tool))]
+  const versions = used.map((t) => `#   ${t.spec.id}: ${Object.entries(t.versions).map(([name, v]) => `${name} ${v}`).join(', ')}`)
+  const sheet = planned.columns.flatMap((c) => (c === 'reads' ? (planned.paired ? ['fastq_1', 'fastq_2'] : ['fastq_1']) : [c]))
+  const folder = fromFolder(planned)
+  const usage = input
+    ? `# Usage: bash ${graph.name}.commands.sh <${folder ? 'folder or ' : ''}samplesheet.csv>
+# Samplesheet columns: sample,${sheet.join(',')}
+${folder ? `${folder.split('\n')[0].replace('# a folder:', '# Or a folder with')}\n` : ''}`
+    : `# Usage: bash ${graph.name}.commands.sh\n`
+  const references_ = references.length
+    ? `\nfor v in ${references.join(' ')}; do
+    [[ -e \${!v} ]] || stop "not found: $v=\${!v}"
     printf -v "$v" '%s' "$(realpath "\${!v}")"
 done\n`
     : ''
   return `#!/usr/bin/env bash
-# ${graph.name}: the pipeline for one sample without a workflow manager, written by the Biodatum pipeline builder.
-# Each step runs the same script, with the same settings, as in the Nextflow and Snakemake projects.
-# Edit the variables below. ${planned.columns.includes('reads') ? `Short reads are ${planned.paired ? 'paired-end' : 'single-end'}. ` : ''}Run it in an empty folder; results go to results/.
-# Threads and memory are those of the projects with ${MAX_THREADS} CPUs and ${MAX_MEMORY_GB} GB.
+# ${graph.name}: the pipeline without a workflow manager, written by the Biodatum pipeline builder.
+# Each step runs the same script, with the same settings, as in the Nextflow and Snakemake projects,
+# one after the other. ${planned.columns.includes('reads') ? `Short reads are ${planned.paired ? 'paired-end' : 'single-end'}. ` : ''}Run it in an empty folder; results go to results/.
+#
+${usage}${references.length ? '# Edit the reference files below first.\n' : ''}# Threads and memory are those of the projects with ${MAX_THREADS} CPUs and ${MAX_MEMORY_GB} GB.
 #
 # Tools (install them yourself, in these versions):
 ${versions.join('\n')}
@@ -159,9 +264,24 @@ set -euo pipefail
 
 ${variables.join('\n')}
 
-[[ ! -e work && ! -e results ]] || { echo "work/ or results/ exists already: run in an empty folder" >&2; exit 1; }
+stop() { echo "$*" >&2; exit 1; }
+[[ ! -e work && ! -e results ]] || stop "work/ or results/ exists already: run in an empty folder"
 OUT=$PWD/results
-${check}
+${references_}
+SAMPLES=(${planned.fixedSamples.join(' ')})
+declare -A SEEN=() row=() FASTQ_1=() FASTQ_2=() LONG=() ASM=()
+# the samples that have all the named kinds of files
+having() {
+    local s a key ok
+    for s in "\${SAMPLES[@]}"; do
+        ok=1
+        for a in "$@"; do key="$a[$s]"; [[ -n \${!key-} ]] || ok=; done
+        [[ -z $ok ]] || echo "$s"
+    done
+}
+${input ? readSamples(planned) : ''}
+echo "samples: \${SAMPLES[*]}"
+
 ${steps.map((s) => block(s, planned)).join('\n\n')}
 `
 }

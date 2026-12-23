@@ -2,7 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { commandsOf, commandText, script } from '../src/generator/commands.ts'
 import { loadTools } from '../src/load-tools.ts'
 import { methodsOf, settingErrors } from '../src/generator/options.ts'
@@ -61,7 +63,7 @@ test('the script carries the settings and the names the pipeline would use', () 
   const graph = template('short_reads.json')
   Object.assign(graph.nodes.find((n) => n.id === 'trim')!, { options: { length_required: 50 } })
   const text = script(graph, tools)
-  assert.match(text, /ARGS='--length_required 50'[\s\S]*IN_READS1="\$READS_1"/)
+  assert.match(text, /READS_1=\$\{FASTQ_1\[\$SAMPLE\]-\}[\s\S]*ARGS='--length_required 50'[\s\S]*IN_READS1="\$READS_1"/)
   assert.match(text, /IN_BAM="\$OUT\/align\/\$\{SAMPLE\}\.bam"/)
   const qc = script(template('read_qc.json'), tools)
   assert.match(qc, /PREFIX="\$\{SAMPLE\}-short_qc"/)
@@ -72,6 +74,33 @@ test('no two steps of a template write the same file', () => {
   for (const file of readdirSync(join(root, 'templates'))) {
     const made = commandsOf(template(file), tools).flatMap(({ step }) => step.outputs.flatMap((o) => o.names.map((n) => `${step.folder}/${n.replace('{prefix}', step.perSample ? step.suffix : step.id)}`)))
     assert.equal(new Set(made).size, made.length, `${file}: ${made.join(' ')}`)
+  }
+})
+
+test('the script takes many samples from a folder or a samplesheet and refuses unclear input', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'export-'))
+  try {
+    // only the part that reads the samples is run: it needs no tools
+    const text = script(template('short_reads.json'), tools).split('# ---- ')[0].replace(/^FASTA=.*$/m, `FASTA=${dir}/ref.fa`)
+    writeFileSync(join(dir, 'ref.fa'), '>x\nACGT\n')
+    const run = (input: string) => spawnSync('bash', ['-s', input], { input: text, cwd: dir, encoding: 'utf8' })
+    const folder = (name: string, files: string[]) => {
+      mkdirSync(join(dir, name))
+      for (const f of files) writeFileSync(join(dir, name, f), 'x')
+      return name
+    }
+    assert.match(run(folder('ok', ['b_R1.fastq.gz', 'b_R2.fastq.gz', 'a_R1.fastq.gz', 'a_R2.fastq.gz', 'notes.txt'])).stdout, /^samples: a b$/m)
+    assert.match(run(folder('mate', ['a_R1.fastq.gz'])).stderr, /has no a_R2/)
+    assert.match(run(folder('other', ['a_1.fq.gz', 'a_2.fq.gz'])).stderr, /is not named/)
+    assert.match(run(folder('empty', [])).stderr, /no samples/)
+    writeFileSync(join(dir, 'sheet.csv'), 'sample,fastq_1,fastq_2\r\nx, ok/a_R1.fastq.gz ,ok/a_R2.fastq.gz\r\ny,ok/b_R1.fastq.gz,ok/b_R2.fastq.gz')
+    assert.match(run('sheet.csv').stdout, /^samples: x y$/m)
+    writeFileSync(join(dir, 'twice.csv'), 'sample,fastq_1,fastq_2\nx,ok/a_R1.fastq.gz,ok/a_R2.fastq.gz\nx,ok/b_R1.fastq.gz,ok/b_R2.fastq.gz\n')
+    assert.match(run('twice.csv').stderr, /appears twice/)
+    writeFileSync(join(dir, 'half.csv'), 'sample,fastq_1,fastq_2\nx,ok/a_R1.fastq.gz,\n')
+    assert.match(run('half.csv').stderr, /x has no fastq_2/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
 })
 
