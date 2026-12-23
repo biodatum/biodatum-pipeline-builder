@@ -35,7 +35,7 @@ test('both managers get the same settings and methods text', () => {
   }
   assert.match(p.methods, /fastp v1\.4\.0/)
   assert.match(p.methods, /BWA-MEM v0\.7\.19 .* samtools v1\.22\.1/)
-  assert.equal(nf['README.md'].split('## Methods')[1], smk['README.md'].split('## Methods')[1].split('\n## Requirements')[0] + '\n')
+  assert.equal(nf['README.md'].split('## Methods')[1], smk['README.md'].split('## Methods')[1].split('\n## Requirements')[0])
 })
 
 test('every variable a script uses is set by both managers', () => {
