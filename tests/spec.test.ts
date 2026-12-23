@@ -14,6 +14,11 @@ import { testedVersions } from '../src/generator/versions.ts'
 const tools = loadTools()
 const example = (name: string) => JSON.parse(readFileSync(new URL(`../spec/examples/${name}.json`, import.meta.url), 'utf8')) as Graph
 const graphs = ['align', 'single_end_retrim']
+test('the Nextflow README warns that mamba needs MAMBA_ALWAYS_YES', () => {
+  const p = plan(example('align'), tools)
+  assert.match(nextflow(p)['README.md'], /export MAMBA_ALWAYS_YES=true/)
+  assert.doesNotMatch(snakemake(p)['README.md'], /MAMBA_ALWAYS_YES/)
+})
 const template = (name: string) => JSON.parse(readFileSync(new URL(`../templates/${name}.json`, import.meta.url), 'utf8')) as Graph
 const fullPlan = () => {
   const converted = toSpecGraph(template('short_reads'))

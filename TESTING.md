@@ -12,7 +12,7 @@ For a failure, note the test number, what you did, what you saw, the browser, an
   **private window** (so that no earlier settings are remembered).
 - **Engine tests:** Linux with Nextflow 25.04.6 and mamba 2.6.2, and Snakemake 9.27.2 with conda 24.7.1 or later. About 10 GB of free
   disk space (software environments are several GB) and network access.
-- Before a Nextflow run with `-profile mamba`: `export MAMBA_ALWAYS_YES=true` (otherwise the run waits for ever).
+- Before a Nextflow run with `-profile mamba`: `export MAMBA_ALWAYS_YES=true` (otherwise the run waits for ever; the project's README should say so).
 - Use a new, empty folder for every run. Use public data only.
 
 ## Part A. Editor

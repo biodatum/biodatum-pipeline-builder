@@ -128,7 +128,7 @@ export function headers(p: Plan): string[] {
     .flatMap((c) => (c === 'reads' ? (p.paired ? ['fastq_1', 'fastq_2'] : ['fastq_1']) : [c]))
 }
 
-export function readme(p: Plan, manager: string, run: string): string {
+export function readme(p: Plan, manager: string, run: string, note = ''): string {
   return `# ${p.name}
 
 ${p.description}
@@ -140,7 +140,7 @@ Samplesheet columns: \`sample,${headers(p).join(',')}\`.
 \`\`\`
 ${run}
 \`\`\`
-
+${note}
 ## Methods (draft)
 ${p.methods}
 
