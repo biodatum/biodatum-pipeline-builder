@@ -1,0 +1,27 @@
+# Design decisions
+
+Newest first within each section. A decision is changed by adding a new dated entry that says which one it replaces.
+
+## Decided
+
+| Date | Decision | Reason | Consequence |
+|---|---|---|---|
+| 2026-12-23 | One read layout (single-end or paired) per pipeline, chosen in the builder. | Output names differ between layouts, and Snakemake needs them fixed. | A samplesheet cannot mix layouts. |
+| 2026-12-23 | The new design is developed on the branch `dev` and merged into `main` after testing. | A push to `main` deploys the live site. | `main` keeps the current generator until then. |
+| 2026-12-23 | The builder may stop using nf-core modules and `biodatum/nf-modules`, on condition that the generated Nextflow pipeline is still modular: one module per tool, delivered with the pipeline. | Users should get modules they can read and reuse. | Generated modules follow nf-core conventions but are not nf-core modules; `nf-core modules update` does not apply to them. |
+| 2026-12-23 | Each tool is described in a data file that the generators read (`tool.yml`): command line, methods text, versions, options. | One place per tool, for every workflow manager. | The builder maintains every command itself. |
+| 2026-12-23 | Snakemake output must use the same tool versions as Nextflow and give matching results on the public test data. Ginkgo, if added, may promise less. | | A comparison between managers is part of testing. |
+| 2026-12-23 | The builder is manager-agnostic: Nextflow and Snakemake, with Ginkgo to be evaluated. How a pipeline is wired does not matter. | Give users the choice and make developing a pipeline as easy as possible. | |
+
+## Proposed, in the draft under `spec/`, not yet confirmed
+- The command is a bash script (`run.sh`) next to `tool.yml`, not a string inside it.
+- `environment.yml` is the only place where versions are written.
+- `run.sh` gets its inputs through environment variables; arguments that need quoting are fixed inside it.
+- Snakemake gets its own rules, not snakemake-wrappers.
+- Snakemake is built before Ginkgo; Ginkgo starts as a small trial.
+
+## Open
+- Where do glue steps and templates live, and what does `biodatum/workflows` hold when code is generated for several managers?
+- What happens to `biodatum/nf-modules` once the builder no longer reads it?
+- `biodatum/workflows` `DEVELOPMENT.md` tells developers to use the nf-core module where one exists, which no longer holds for the builder.
+- Further ideas for the builder, still to be discussed.
