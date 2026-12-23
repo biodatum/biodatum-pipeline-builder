@@ -57,6 +57,12 @@ async function field(page: Page, label: string, value: string) {
   await input.press('Enter')
 }
 
+/** Loads a workflow from the list behind "Start from a workflow". */
+async function workflow(page: Page, id: string) {
+  await page.locator('.bar .load').click()
+  await page.locator(`[data-workflow="${id}"]`).click()
+}
+
 /** Opens the Download button and picks one of its two entries. */
 async function menu(page: Page, entry: string) {
   await page.locator('.download > button').click()
@@ -233,7 +239,7 @@ try {
 
   // templates, and a graph file that is not valid
   for (const name of ['short_reads', 'read_qc', 'assembly_qc']) {
-    await page.getByLabel('Start from a workflow').selectOption(name)
+    await workflow(page, name)
     const recorded = JSON.parse(readFileSync(join(root, 'catalogue', 'tested.json'), 'utf8'))
     const graph: Graph = JSON.parse(readFileSync(join(root, 'templates', `${name}.json`), 'utf8'))
     const print = projectFingerprint(specProject('nextflow', { ...graph, name: 'pipeline', description: '' }, loadResources(), revision()))
@@ -246,7 +252,7 @@ try {
   assert.match(await page.locator('.toast').innerText(), /Could not open/)
   await page.getByText(/^Builder revision \d{4}-\d{2}-\d{2}/).waitFor()
   await page.locator('.pill.dev').waitFor()
-  await page.getByLabel('Start from a workflow').selectOption('short_reads')
+  await workflow(page, 'short_reads')
   const linked = JSON.parse(readFileSync(join(root, 'catalogue', 'learn.json'), 'utf8'))
   await page.locator('[data-node=trim]').waitFor()
   const shortReads: Graph = JSON.parse(readFileSync(join(root, 'templates', 'short_reads.json'), 'utf8'))
@@ -281,6 +287,22 @@ try {
   await page.mouse.click(20, 500)
   await finder.waitFor({ state: 'hidden' })
   console.log('PASS floating search')
+
+  // the workflow list: shortcut, fuzzy search, keyboard
+  const loader = page.getByRole('dialog', { name: 'Start from a workflow' })
+  await page.keyboard.press('Control+l')
+  await loader.waitFor()
+  assert.equal(await loader.getByRole('option').count(), 5, 'every workflow is listed')
+  await page.keyboard.type('asmbly')
+  assert.deepEqual(await loader.locator('[data-workflow]').evaluateAll((a) => a.map((e) => e.getAttribute('data-workflow'))), ['assembly_qc'])
+  await page.screenshot({ path: join(shots, '16-loader.png') })
+  await page.keyboard.press('Enter')
+  await loader.waitFor({ state: 'hidden' })
+  await page.locator('[data-node="craq"]').waitFor()
+  await page.keyboard.press('Control+l')
+  await page.keyboard.press('Escape')
+  await loader.waitFor({ state: 'hidden' })
+  console.log('PASS workflow list')
 
   // collapsible headings
   const heading = page.getByRole('button', { name: /^.?\s*Variants/ })
@@ -329,12 +351,12 @@ try {
   {
     const p = await open(1700, 1000)
     const manager = p.getByLabel('Workflow manager')
-    await p.getByLabel('Start from a workflow').selectOption('read_qc')
+    await workflow(p, 'read_qc')
     assert.equal(await manager.locator('option[value=snakemake]').isDisabled(), false, 'long reads too')
     assert.equal(await p.getByLabel('Read type').isDisabled(), false)
-    await p.getByLabel('Start from a workflow').selectOption('public_variants')
+    await workflow(p, 'public_variants')
     assert.equal(await p.getByLabel('Read type').isDisabled(), true, 'public reads are pairs')
-    await p.getByLabel('Start from a workflow').selectOption('trim_align')
+    await workflow(p, 'trim_align')
     await manager.selectOption('snakemake')
     await p.locator('.code-bar').click() // anywhere on the collapsed bar
     assert.match(await p.locator('.code-body').innerText(), /rule trim:[\s\S]*rule align:/)
@@ -359,7 +381,7 @@ try {
   {
     const p = await open(1700, 1000)
     await p.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-    await p.getByLabel('Start from a workflow').selectOption('trim_align')
+    await workflow(p, 'trim_align')
     await p.getByRole('button', { name: 'Share' }).click()
     assert.match(await p.locator('.toast').innerText(), /Link copied/)
     const link = await p.evaluate(() => navigator.clipboard.readText())
@@ -395,7 +417,7 @@ try {
   }
 
   const phone = await open(390, 800)
-  await phone.getByLabel('Start from a workflow').selectOption('read_qc')
+  await workflow(phone, 'read_qc')
   await phone.waitForTimeout(500)
   assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'no sideways scrolling on a phone')
   await phone.screenshot({ path: join(shots, '4-phone.png') })
@@ -405,13 +427,13 @@ try {
   // the header is two rows of two buttons, the floating menu a row of settings and a row of tools
   for (const width of [360, 412]) {
     const small = await open(width, 800)
-    await small.getByLabel('Start from a workflow').selectOption('assembly_qc')
+    await workflow(small, 'assembly_qc')
     const tops = (selector: string) => small.locator(selector).evaluateAll((all) => all.map((e) => {
       const r = e.getBoundingClientRect()
       return { middle: Math.round(r.top + r.height / 2), left: r.left, right: r.right }
     }))
     const rows = async (selector: string) => new Set((await tops(selector)).map((r) => r.middle)).size
-    assert.equal(await rows('.bar > select, .bar .download > button'), 1, `${width}: workflow and Download share a row`)
+    assert.equal(await rows('.bar > .load, .bar .download > button'), 1, `${width}: workflow and Download share a row`)
     assert.equal(await rows('.bar > .how, .bar > .request'), 1, `${width}: How to run and Request Workflow share a row`)
     assert.equal(await rows('.floating select'), 1, `${width}: the two settings share a row`)
     assert.equal(await rows('.floating button'), 1, `${width}: the tools share a row`)
@@ -451,7 +473,7 @@ try {
     await novice.getByRole('button', { name: 'How to run' }).click()
     assert.match(await help.innerText(), /Miniforge[\s\S]*Choose or complete a pipeline/, 'help without a pipeline')
     await help.getByRole('button', { name: 'Close' }).click()
-    await novice.getByLabel('Start from a workflow').selectOption('assembly_qc')
+    await workflow(novice, 'assembly_qc')
     const [first] = await Promise.all([novice.waitForEvent('download'), menu(novice, 'Download Project')])
     const readme = strFromU8(unzipSync(readFileSync(await first.path()))['assembly-qc/README.md'])
     const shown = await help.innerText()

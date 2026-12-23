@@ -21,6 +21,7 @@ import { CodeView } from './CodeView.tsx'
 import { catalogue, learn, sources, templates, testData, tested, resources, tools } from './data.ts'
 import { downloadProject, save } from './download.ts'
 import { Help } from './Help.tsx'
+import { Loader } from './Loader.tsx'
 import { DownloadMenu } from './DownloadMenu.tsx'
 import { Finder } from './Finder.tsx'
 import { FloatingMenu } from './FloatingMenu.tsx'
@@ -41,7 +42,14 @@ const CODE_STORE = 'biodatum-pipeline-builder:code-view'
 const FIT = { padding: { top: '80px', left: '60px', right: 0.05, bottom: 0.05 }, maxZoom: 1 } as const
 const SHORTCUT = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘F' : 'Ctrl+F'
 const HELP_SEEN = 'biodatum-pipeline-builder.help-seen'
+const LOAD_SHORTCUT = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘L' : 'Ctrl+L'
 const TEMPLATE_NAMES: Record<string, string> = { trim_align: 'Trim and align', short_reads: 'Short reads: variants', read_qc: 'Read QC: short and long', assembly_qc: 'Assembly QC', public_variants: 'Public data: variants' }
+const WORKFLOWS = Object.entries(templates).map(([id, graph]) => ({
+  id,
+  name: TEMPLATE_NAMES[id] ?? id,
+  description: graph.description ?? '',
+  tools: [...new Set(graph.nodes.flatMap((n) => (n.type === 'module' ? [catalogue[n.module].label] : [])))].join(' · '),
+}))
 
 declare const __REVISION__: Revision
 
@@ -102,6 +110,7 @@ function Editor() {
   const [jump, setJump] = useState(0)
   const [panelWidth, setPanelWidth] = usePanelWidth()
   const [finding, setFinding] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [help, setHelp] = useState(false)
   const canvas = useRef<HTMLElement>(null)
   const flow = useReactFlow()
@@ -163,6 +172,17 @@ function Editor() {
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
+  }, [])
+
+  // Ctrl/Cmd+L opens the workflows instead of the browser's address bar; not on top of another dialog
+  useEffect(() => {
+    const open = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'l') return
+      e.preventDefault()
+      if (!document.querySelector('dialog[open]')) setLoading(true)
+    }
+    window.addEventListener('keydown', open)
+    return () => window.removeEventListener('keydown', open)
   }, [])
 
   // Ctrl/Cmd+Z undoes, with Shift (or Ctrl+Y) redoes; text fields keep their own undo.
@@ -291,17 +311,9 @@ function Editor() {
           <span className="pill dev" title="Early version: check every pipeline before you rely on it.">In development</span>
         </div>
         {!errors.length && <span className={`pill${record ? ' tested' : ''}`} title={testedNote ?? 'This exact combination of steps and settings has not been run.'}>{record ? '✓ Tested' : 'Not tested'}</span>}
-        <select
-          aria-label="Start from a workflow"
-          value=""
-          onChange={(e) => {
-            if (graph.nodes.length && !confirm('Replace the current pipeline with the workflow?')) return
-            load(model.parseGraph(templates[e.target.value], catalogue))
-          }}
-        >
-          <option value="" disabled>Start from a workflow…</option>
-          {Object.keys(templates).map((t) => <option key={t} value={t}>{TEMPLATE_NAMES[t] ?? t}</option>)}
-        </select>
+        <button type="button" className="load" onClick={() => setLoading(true)} title="Search the workflows and load one">
+          Start from a workflow… <kbd>{LOAD_SHORTCUT}</kbd>
+        </button>
         <a className="button request" href={requestUrl()} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request Workflow</a>
         <button type="button" className="how" onClick={() => setHelp(true)} title="What you need and what to type, before and after downloading">How to run</button>
         <DownloadMenu
@@ -314,6 +326,16 @@ function Editor() {
       {help && <Help manager={manager} name={graph.name} readme={readmeNow()} issues={`${REPO}/issues/new`} onClose={() => setHelp(false)} />}
 
       <Palette present={present} onAdd={add} />
+      {loading && (
+        <Loader
+          workflows={WORKFLOWS}
+          onClose={() => setLoading(false)}
+          onLoad={(id) => {
+            if (graph.nodes.length && !confirm('Replace the current pipeline with the workflow?')) return
+            load(model.parseGraph(templates[id], catalogue))
+          }}
+        />
+      )}
       {finding && (
         <Finder present={present} onAdd={(what) => add(what, middle(what))} onClose={() => setFinding(false)} />
       )}

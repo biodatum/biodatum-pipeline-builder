@@ -21,7 +21,7 @@ For a failure, note the test number, what you did, what you saw, the browser, an
 |---|---|---|
 | A0 | Before reading further here, press **How to run** and try to get a test run going with only what it says. | You know what to install, what to type after downloading, and what your samplesheet must look like. Note where you had to guess. |
 | A1 | Look at the page without clicking anything. | A palette of steps, an empty canvas with a floating menu, a side panel. The code view is collapsed and something signals that it opens. |
-| A2 | Choose **Start from a workflow → Trim and align**. | Five connected steps, "Ready" in the side panel, "Not tested" in the header (no public test data has a BWA index). |
+| A2 | Press **Start from a workflow…** (or Ctrl+L), type a few letters of "trim" and press Enter. | Five connected steps, "Ready" in the side panel, "Not tested" in the header (no public test data has a BWA index). |
 | A3 | Open the code view, click the **align** step, then collapse the view again. | The code of the project, moved to the part for that step. |
 | A4 | In the floating menu switch **Nextflow → Snakemake** and back, with the code view open. | The code changes between `main.nf` and `Snakefile`. The steps stay as they are. |
 | A5 | Switch the read type to **Single-end reads**, then look at the samplesheet columns and the Methods text. | `fastq_2` is gone. The setting applies to all short reads of the pipeline. |
