@@ -91,7 +91,10 @@ try {
 
   // code preview, extra arguments, deleting, reload
   // code view: highlighting, line numbers, jump to a step, text size
-  const view = page.locator('.code-body') // shown by default
+  const view = page.locator('.code-body')
+  assert.equal(await view.count(), 0, 'the code starts collapsed')
+  await page.locator('.code.hint').waitFor()
+  await page.getByRole('button', { name: 'Expand code' }).click()
   assert.match(await view.innerText(), /GATK4_HAPLOTYPECALLER/)
   const mainNf = expected['main.nf'].replace(/\n$/, '')
   assert.equal(await view.locator('li').count(), mainNf.split('\n').length, 'one numbered line per line of code')
@@ -128,6 +131,7 @@ try {
   assert.equal(await page.locator('.code-bar').count(), 1, 'the bar stays, to open it again')
   await page.getByRole('button', { name: 'Expand code' }).click()
   assert.equal(await page.locator('.code-body').count(), 1)
+  assert.equal(await page.locator('.code.hint').count(), 0, 'the hint stops once the view was opened')
   console.log('PASS code view')
   // settings, the default toggle and the methods text
   await page.locator('[data-node="trim"] header').click()
@@ -316,6 +320,7 @@ try {
     assert.equal(await manager.locator('option[value=snakemake]').isDisabled(), true, 'unconverted tools: Nextflow only')
     await p.getByLabel('Start from a workflow').selectOption('trim_align')
     await manager.selectOption('snakemake')
+    await p.locator('.code-bar').click() // anywhere on the collapsed bar
     assert.match(await p.locator('.code-body').innerText(), /rule trim:[\s\S]*rule align:/)
     await p.locator('.react-flow__node[data-id="align"]').dispatchEvent('click')
     await p.waitForTimeout(700)
@@ -333,6 +338,25 @@ try {
     await p.waitForTimeout(300)
     assert.doesNotMatch(await p.locator('.code-body').innerText(), /_R2/)
     console.log('PASS Nextflow or Snakemake for converted tools')
+  }
+
+  // a shared link gives the same pipeline to someone who opens it
+  {
+    const p = await open(1700, 1000)
+    await p.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await p.getByLabel('Start from a workflow').selectOption('trim_align')
+    await p.getByRole('button', { name: 'Share' }).click()
+    assert.match(await p.locator('.toast').innerText(), /Link copied/)
+    const link = await p.evaluate(() => navigator.clipboard.readText())
+    assert.ok(link.startsWith(`${url}#p=`), link.slice(0, 60))
+    const other = await open(1700, 1000)
+    await other.goto(link)
+    await other.locator('[data-node="align"]').waitFor()
+    assert.equal(await other.locator('.step').count(), 5)
+    assert.equal(new URL(other.url()).hash, '', 'the link is removed from the address')
+    await other.goto(`${url}#p=broken`)
+    await other.locator('.toast').getByText(/Could not open the link/).waitFor()
+    console.log('PASS share link')
   }
 
   const phone = await open(390, 800)

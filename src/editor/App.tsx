@@ -18,6 +18,8 @@ import { catalogue, learn, sources, templates, testData, tested, tools } from '.
 import { downloadProject, save } from './download.ts'
 import { Finder } from './Finder.tsx'
 import { FloatingMenu } from './FloatingMenu.tsx'
+import { ArrangeIcon, ClearIcon, OpenIcon, RedoIcon, SaveIcon, ShareIcon, UndoIcon } from './Icons.tsx'
+import { isShareHash, readShare, shareLink } from './share.ts'
 import { useHistory } from './history.ts'
 import * as model from './model.ts'
 import { NodeView, typeColor, type ViewNode } from './NodeView.tsx'
@@ -28,7 +30,7 @@ import { Resizer, usePanelWidth } from './Resizer.tsx'
 const nodeTypes = { step: NodeView }
 const STORE = 'biodatum-pipeline-builder:graph'
 const MANAGER_STORE = 'biodatum-pipeline-builder:manager'
-const CODE_STORE = 'biodatum-pipeline-builder:code-open'
+const CODE_STORE = 'biodatum-pipeline-builder:code-view'
 // room for the floating menu above the steps
 const FIT = { padding: { top: '80px', left: '60px', right: 0.05, bottom: 0.05 }, maxZoom: 1 } as const
 const SHORTCUT = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘F' : 'Ctrl+F'
@@ -84,15 +86,11 @@ function Editor() {
   const [nodes, setNodes] = useState<ViewNode[]>([])
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null)
   const [message, setMessage] = useState('')
-  // the code is shown unless it was collapsed; on a phone it would cover the canvas, so it starts collapsed there
-  const [preview, setPreview] = useState(() => {
-    try {
-      const saved = localStorage.getItem(CODE_STORE)
-      if (saved) return saved === 'true'
-    } catch { /* not saved */ }
-    return window.innerWidth > 900
-  })
-  useEffect(() => { try { localStorage.setItem(CODE_STORE, String(preview)) } catch { /* not saved */ } }, [preview])
+  // the code starts collapsed; once someone has opened it, their choice is kept and the hint stops
+  const [codeChoice, setCodeChoice] = useState<string | null>(() => { try { return localStorage.getItem(CODE_STORE) } catch { return null } })
+  const preview = codeChoice === 'true'
+  const togglePreview = () => setCodeChoice(String(!preview))
+  useEffect(() => { try { if (codeChoice) localStorage.setItem(CODE_STORE, codeChoice) } catch { /* not saved */ } }, [codeChoice])
   const [fitAtStart] = useState(() => graph.nodes.length > 0)
   const [jump, setJump] = useState(0)
   const [panelWidth, setPanelWidth] = usePanelWidth()
@@ -186,23 +184,56 @@ function Editor() {
     setTimeout(() => flow.fitView({ ...FIT, duration: 200 }), 60)
   }
 
+  /** Replaces the pipeline with one from a file or a link, after checking it and asking where needed. */
+  const accept = (data: unknown, from: string) => {
+    const opened = model.parseGraph(data, catalogue)
+    // extra arguments end up in commands on the user's computer: show them before accepting the pipeline
+    const added = opened.nodes.flatMap((n) => (n.type === 'module' && extraArgs(n) ? [`  ${n.id}: ${extraArgs(n)}`] : []))
+    const questions = [
+      ...(added.length ? [`This ${from} adds arguments to these steps. Open it only if you trust them:\n${added.join('\n')}`] : []),
+      ...(graph.nodes.length ? ['It replaces the current pipeline.'] : []),
+    ]
+    if (!questions.length || confirm(`${questions.join('\n\n')}\n\nOpen the ${from}?`)) load(opened)
+  }
+
   const openFile = async (input: HTMLInputElement) => {
     const picked = input.files?.[0]
     input.value = ''
     if (!picked) return
     try {
       if (picked.size > 1_000_000) throw new Error('file too large')
-      const opened = model.parseGraph(JSON.parse(await picked.text()), catalogue)
-      // extra arguments end up in commands on the user's computer: show them before accepting the file
-      const added = opened.nodes.flatMap((n) => (n.type === 'module' && extraArgs(n) ? [`  ${n.id}: ${extraArgs(n)}`] : []))
-      const questions = [
-        ...(added.length ? [`This file adds arguments to these steps. Open it only if you trust them:\n${added.join('\n')}`] : []),
-        ...(graph.nodes.length ? ['It replaces the current pipeline.'] : []),
-      ]
-      if (questions.length && !confirm(`${questions.join('\n\n')}\n\nOpen ${picked.name}?`)) return
-      load(opened)
+      accept(JSON.parse(await picked.text()), 'file')
     } catch (error) {
       setMessage(`Could not open ${picked.name}: ${(error as Error).message}`)
+    }
+  }
+
+  // a shared link is read once and then removed from the address
+  const acceptRef = useRef(accept)
+  acceptRef.current = accept
+  useEffect(() => {
+    const read = () => {
+      const { hash, pathname, search } = window.location
+      if (!isShareHash(hash)) return
+      window.history.replaceState(null, '', pathname + search)
+      try {
+        acceptRef.current(readShare(hash), 'link')
+      } catch (error) {
+        setMessage(`Could not open the link: ${(error as Error).message}`)
+      }
+    }
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [])
+
+  const share = async () => {
+    const link = shareLink(graph, window.location.origin + window.location.pathname)
+    try {
+      await navigator.clipboard.writeText(link)
+      setMessage('Link copied. It holds the whole pipeline: anyone who has it can see it.')
+    } catch {
+      prompt('Copy this link. It holds the whole pipeline: anyone who has it can see it.', link)
     }
   }
 
@@ -235,9 +266,7 @@ function Editor() {
           <option value="" disabled>Start from a workflow…</option>
           {Object.keys(templates).map((t) => <option key={t} value={t}>{TEMPLATE_NAMES[t] ?? t}</option>)}
         </select>
-        <button type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">Undo</button>
-        <button type="button" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">Redo</button>
-        <button type="button" aria-pressed={preview} onClick={() => setPreview((p) => !p)}>Code</button>
+        <button type="button" aria-pressed={preview} onClick={togglePreview}>Code</button>
         <button type="button" disabled={errors.length > 0} onClick={() => save(`${graph.name}.commands.sh`, script(graph, catalogue), 'text/x-shellscript')}>
           Export CLI
         </button>
@@ -272,12 +301,18 @@ function Editor() {
             <option value="single">Single-end reads</option>
             <option value="long" disabled>Long reads (not yet)</option>
           </select>
-          <button type="button" onClick={() => setFinding(true)}>Find <kbd>{SHORTCUT}</kbd></button>
-          <button type="button" onClick={() => load(model.arrange(graph, catalogue))}>Arrange</button>
-          <button type="button" onClick={() => file.current?.click()}>Open</button>
+          <span className="divider" />
+          <button type="button" className="icon" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)"><UndoIcon /></button>
+          <button type="button" className="icon" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><RedoIcon /></button>
+          <button type="button" className="icon" onClick={() => load(model.arrange(graph, catalogue))} aria-label="Arrange" title="Arrange the steps"><ArrangeIcon /></button>
+          <span className="divider" />
+          <button type="button" className="icon" onClick={() => file.current?.click()} aria-label="Open" title="Open a saved pipeline"><OpenIcon /></button>
           <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => openFile(e.target)} />
-          <button type="button" onClick={() => save(`${graph.name}.graph.json`, JSON.stringify(graph, null, 2) + '\n', 'application/json')}>Save</button>
-          <button type="button" onClick={() => (!graph.nodes.length || confirm('Remove all steps?')) && load(model.emptyGraph())}>Clear</button>
+          <button type="button" className="icon" onClick={() => save(`${graph.name}.graph.json`, JSON.stringify(graph, null, 2) + '\n', 'application/json')} aria-label="Save" title="Save the pipeline to a file"><SaveIcon /></button>
+          <button type="button" className="icon" onClick={share} disabled={!graph.nodes.length} aria-label="Share" title="Copy a link to this pipeline"><ShareIcon /></button>
+          <button type="button" className="icon" onClick={() => (!graph.nodes.length || confirm('Remove all steps?')) && load(model.emptyGraph())} aria-label="Clear" title="Remove all steps"><ClearIcon /></button>
+          <span className="divider" />
+          <button type="button" onClick={() => setFinding(true)}>Find <kbd>{SHORTCUT}</kbd></button>
         </FloatingMenu>
         <ReactFlow
           nodes={nodes}
@@ -318,7 +353,7 @@ function Editor() {
           <Controls showInteractive={false} />
         </ReactFlow>
         </div>
-        <CodeView code={code} file={MAIN_FILE[manager]} node={graph.nodes.find((n) => n.id === selected)} jump={jump} open={preview} onToggle={() => setPreview((p) => !p)} />
+        <CodeView code={code} file={MAIN_FILE[manager]} node={graph.nodes.find((n) => n.id === selected)} jump={jump} open={preview} hint={codeChoice === null} onToggle={togglePreview} />
         {message && <div className="toast" role="status">{message}<button type="button" onClick={() => setMessage('')} aria-label="Dismiss">×</button></div>}
       </main>
 

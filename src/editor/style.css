@@ -79,6 +79,16 @@ aside code { font-size: 0.75rem; overflow-wrap: anywhere; }
 .code-bar { display: flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.75rem; border-bottom: 1px solid #25414f; font-size: 0.8rem; }
 .code-bar button { background: #16303d; border-color: #25414f; color: inherit; padding: 0.15rem 0.55rem; min-width: 2.2rem; }
 .code-bar .code-toggle { font-size: 1rem; }
+.code.collapsed .code-bar { border-bottom: 0; cursor: pointer; padding-block: 0.55rem; }
+.code.collapsed .code-bar:hover { background: #16303d; }
+/* a hint that the bar can be opened: the arrow hops and a line runs along the top edge */
+.code.hint .code-toggle { border-color: #5eead4; color: #5eead4; animation: hop 2.4s ease-in-out infinite; }
+.code.hint .code-bar { background-image: linear-gradient(90deg, transparent, #5eead4, transparent); background-repeat: no-repeat; background-size: 30% 2px; animation: sweep 2.4s linear infinite; }
+@keyframes hop { 0%, 40%, 100% { transform: translateY(0); } 10%, 30% { transform: translateY(-5px); } 20% { transform: translateY(0); } }
+@keyframes sweep { from { background-position: -45% 0; } to { background-position: 145% 0; } }
+@media (prefers-reduced-motion: reduce) { .code.hint .code-toggle, .code.hint .code-bar { animation: none; } }
+.floating button.icon { display: inline-grid; place-items: center; padding: 0.35rem 0.45rem; }
+.floating .divider { align-self: stretch; width: 1px; background: var(--line); margin: 0 0.15rem; }
 .code-where { margin-right: auto; margin-left: 0.5rem; color: #93aab4; }
 .code-body { position: relative; flex: 1; overflow: auto; line-height: 1.5; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
 .code-body p { padding: 0 1rem; font-family: "Inter Variable", sans-serif; }

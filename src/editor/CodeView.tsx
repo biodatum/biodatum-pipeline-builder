@@ -25,10 +25,12 @@ interface Props {
   /** Changes with every click on a node, so that clicking it again scrolls back. */
   jump: number
   open: boolean
+  /** Draws attention to the collapsed view until it has been opened once. */
+  hint: boolean
   onToggle: () => void
 }
 
-export function CodeView({ code, file, node, jump, open, onToggle }: Props) {
+export function CodeView({ code, file, node, jump, open, hint, onToggle }: Props) {
   const [size, setSize] = useState(restore)
   const body = useRef<HTMLDivElement>(null)
   useEffect(() => { try { localStorage.setItem(STORE, String(size)) } catch { /* not saved */ } }, [size])
@@ -47,11 +49,12 @@ export function CodeView({ code, file, node, jump, open, onToggle }: Props) {
   const resize = (by: number) => setSize((s) => Math.min(LARGEST, Math.max(SMALLEST, s + by)))
 
   return (
-    <section className={`code${open ? '' : ' collapsed'}`} aria-label="Code">
-      <div className="code-bar" role="toolbar" aria-label="Code view">
-        <button type="button" className="code-toggle" aria-expanded={open} aria-label={open ? 'Collapse code' : 'Expand code'} onClick={onToggle}>{open ? '▾' : '▴'}</button>
+    <section className={`code${open ? '' : ' collapsed'}${!open && hint ? ' hint' : ''}`} aria-label="Code">
+      {/* the whole collapsed bar opens the view; the button in it does the same for keyboard users */}
+      <div className="code-bar" role="toolbar" aria-label="Code view" onClick={open ? undefined : onToggle}>
+        <button type="button" className="code-toggle" aria-expanded={open} aria-label={open ? 'Collapse code' : 'Expand code'} onClick={(e) => { e.stopPropagation(); onToggle() }}>{open ? '▾' : '▴'}</button>
         <strong>{file}</strong>
-        <span className="code-where">{node && code ? (range ? `${node.id}: lines ${range[0] + 1}–${range[1] + 1}` : `${node.id} is not used in the code`) : 'Click a step to jump to its code'}</span>
+        <span className="code-where">{!open ? 'Show the code' : node && code ? (range ? `${node.id}: lines ${range[0] + 1}–${range[1] + 1}` : `${node.id} is not used in the code`) : 'Click a step to jump to its code'}</span>
         {open && (
           <>
             <button type="button" onClick={() => resize(-1)} disabled={size <= SMALLEST} aria-label="Smaller text">A−</button>
