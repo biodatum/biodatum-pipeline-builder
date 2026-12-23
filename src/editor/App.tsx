@@ -10,6 +10,7 @@ import type { Graph } from '../generator/types.ts'
 import { generate } from '../generator/generate.ts'
 import { REPO, type Revision } from '../generator/assemble.ts'
 import { validate } from '../generator/validate.ts'
+import { addHeader } from '../generator/disclaimer.ts'
 import { toSpecGraph } from '../generator/spec/convert.ts'
 import { MAIN_FILE, MANAGERS, specProject, type Manager } from '../generator/spec/project.ts'
 import { testedVersions } from '../generator/versions.ts'
@@ -117,7 +118,7 @@ function Editor() {
   const manager: Manager = 'files' in spec ? chosen : 'nextflow'
   const code = useMemo(() => {
     if (!preview || errors.length) return ''
-    return 'files' in spec ? spec.files[manager][MAIN_FILE[manager]] : generate(graph, catalogue, sources, testData).files['main.nf']
+    return 'files' in spec ? spec.files[manager][MAIN_FILE[manager]] : addHeader('main.nf', generate(graph, catalogue, sources, testData).files['main.nf'])
   }, [graph, errors, preview, spec, manager])
   const record = useMemo(() => (errors.length || 'files' in spec ? undefined : tested[fingerprint(graph, catalogue, sources, testData)]), [graph, errors, spec])
   const testedNote = record && `This exact code ran to completion (${record.tasks} tasks, ${record.date}, Nextflow ${record.nextflow}, ${record.installer}, -profile ${record.profile}) on small public data. The results were not checked for correctness.`
@@ -266,8 +267,7 @@ function Editor() {
           <option value="" disabled>Start from a workflow…</option>
           {Object.keys(templates).map((t) => <option key={t} value={t}>{TEMPLATE_NAMES[t] ?? t}</option>)}
         </select>
-        <button type="button" aria-pressed={preview} onClick={togglePreview}>Code</button>
-        <button type="button" disabled={errors.length > 0} onClick={() => save(`${graph.name}.commands.sh`, script(graph, catalogue), 'text/x-shellscript')}>
+        <button type="button" disabled={errors.length > 0} onClick={() => save(`${graph.name}.commands.sh`, addHeader('commands.sh', script(graph, catalogue)), 'text/x-shellscript')}>
           Export CLI
         </button>
         <button

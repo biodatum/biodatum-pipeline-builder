@@ -67,12 +67,17 @@ A difference is explained and written down, or the manager is not released.
   manager offered.
 - Nothing is pushed or merged without review.
 
-## 7. Public repository
+## 7. Disclaimer
+Every file the builder hands out carries the disclaimer of `src/generator/disclaimer.ts` (no warranty, no responsibility of biodatum.io),
+as a comment header where the format allows it, and in `DISCLAIMER.md` for the whole project. A new kind of generated file must be
+covered there. Modules copied from other projects are not changed.
+
+## 8. Public repository
 - No private data, sample names, identifiers or local paths, in files or history. Check before pushing.
 - Test data are public or synthetic.
 - Each tool keeps its own licence; a tool whose licence restricts use is not added without saying so to the user of the builder.
 
-## 8. Not yet in place
+## 9. Not yet in place
 - The editor uses `spec/` only for pipelines made entirely of converted tools (`src/generator/spec/convert.ts`); every other pipeline, and
   `src/cli.ts`, use the old generator. Remove a tool from that table if its definition stops matching the editor's catalogue entry
   (ports and option keys), which no test checks yet.

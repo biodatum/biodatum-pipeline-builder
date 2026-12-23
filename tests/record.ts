@@ -2,6 +2,7 @@
 // Records a successful end-to-end run in catalogue/tested.json; the editor shows "Tested" for that exact code.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { addHeader } from '../src/generator/disclaimer.ts'
 import { fingerprint, type TestRecord } from '../src/generator/fingerprint.ts'
 import { generate } from '../src/generator/generate.ts'
 import { loadCatalogue, loadSources, loadTestData, root } from '../src/load.ts'
@@ -16,7 +17,7 @@ const [catalogue, sources, testData] = [loadCatalogue(), loadSources(), loadTest
 // (not the README: the written one also names the builder revision)
 for (const [path, content] of Object.entries(generate(graph, catalogue, sources, testData).files)) {
   if (path === 'README.md') continue
-  if (readFileSync(join(run, path), 'utf8') !== content) throw new Error(`${path} differs from the current generator output`)
+  if (readFileSync(join(run, path), 'utf8') !== addHeader(path, content)) throw new Error(`${path} differs from the current generator output`)
 }
 const [header, ...rows] = readFileSync(join(run, 'trace.txt'), 'utf8').trim().split('\n').map((l) => l.split('\t'))
 const status = header.indexOf('status')

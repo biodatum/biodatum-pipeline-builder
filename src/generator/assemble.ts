@@ -1,3 +1,4 @@
+import { addDisclaimer, addHeader } from './disclaimer.ts'
 import type { Project } from './generate.ts'
 
 export interface ModuleFiles {
@@ -17,12 +18,12 @@ export function generatedBy({ hash, date, modified }: Revision): string {
 
 /** The complete project: generated files plus the copied modules. Used by the command line and the editor. */
 export function assemble(project: Project, files: ModuleFiles, revision: Revision): Record<string, string> {
-  const out = { ...project.files }
-  out['README.md'] += generatedBy(revision)
+  const out = addDisclaimer({ ...project.files, 'README.md': project.files['README.md'] + generatedBy(revision) })
   for (const id of project.modules) {
     const module = files.modules[id]
     if (!module) throw new Error(`no files for module ${id}`)
-    for (const [path, content] of Object.entries(module)) out[`modules/${id}/${path}`] = content
+    const own = id.startsWith('local/')
+    for (const [path, content] of Object.entries(module)) out[`modules/${id}/${path}`] = own ? addHeader(path, content) : content
     const [org] = id.split('/')
     out[`modules/${org}/LICENSE`] = files.licenses[org]
   }

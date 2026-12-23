@@ -1,5 +1,6 @@
 // The downloadable project of the generators reading spec/tools; used by the editor and the tests.
 import { generatedBy, type Revision } from '../assemble.ts'
+import { addDisclaimer } from '../disclaimer.ts'
 import type { Graph } from '../types.ts'
 import { toSpecGraph } from './convert.ts'
 import { nextflow } from './nextflow.ts'
@@ -17,7 +18,8 @@ export function specProject(manager: Manager, graph: Graph, tools: Tools, revisi
   if ('reason' in converted) throw new Error(converted.reason)
   const files = (manager === 'nextflow' ? nextflow : snakemake)(plan(converted.graph, tools))
   files['README.md'] += generatedBy(revision)
+  const marked = addDisclaimer(files)
   // the editor's own graph, so that the pipeline can be opened again
-  files['pipeline.graph.json'] = JSON.stringify({ ...graph, layout: undefined }, null, 2) + '\n'
-  return files
+  marked['pipeline.graph.json'] = JSON.stringify({ ...graph, layout: undefined }, null, 2) + '\n'
+  return marked
 }
