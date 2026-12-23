@@ -91,7 +91,7 @@ bcftools view -H -v snps -r $region -T $DATA/public/HG002.confident.bed $DATA/pu
 bcftools view -H -v snps -r $region -T $DATA/public/HG002.confident.bed nextflow-folder/results/call/HG002.vcf.gz | wc -l
 ```
 
-*Expected:* nearly the same number of SNVs (in our run all 375 known SNVs of the region were called and no others). This is a sanity
+*Expected:* nearly the same number of SNVs (374 and 374 in our run; with multi-allelic sites split, all 375 known SNVs were called and no others). This is a sanity
 check on easy data, not an accuracy benchmark.
 
 **B6. Your own changes.** Change something you would really change (single-end reads, a calling setting, intervals as a public or
