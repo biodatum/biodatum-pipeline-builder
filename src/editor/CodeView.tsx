@@ -24,10 +24,11 @@ interface Props {
   node: GraphNode | undefined
   /** Changes with every click on a node, so that clicking it again scrolls back. */
   jump: number
-  onClose: () => void
+  open: boolean
+  onToggle: () => void
 }
 
-export function CodeView({ code, file, node, jump, onClose }: Props) {
+export function CodeView({ code, file, node, jump, open, onToggle }: Props) {
   const [size, setSize] = useState(restore)
   const body = useRef<HTMLDivElement>(null)
   useEffect(() => { try { localStorage.setItem(STORE, String(size)) } catch { /* not saved */ } }, [size])
@@ -41,34 +42,40 @@ export function CodeView({ code, file, node, jump, onClose }: Props) {
     const row = first === undefined ? null : box?.querySelector<HTMLElement>(`[data-line="${first + 1}"]`)
     // scroll only the code box, never the page
     if (box && row) box.scrollTo({ top: row.offsetTop - 8, behavior: 'smooth' })
-  }, [first, jump, node?.id])
+  }, [first, jump, node?.id, open])
 
   const resize = (by: number) => setSize((s) => Math.min(LARGEST, Math.max(SMALLEST, s + by)))
 
   return (
-    <section className="code" aria-label="Code">
+    <section className={`code${open ? '' : ' collapsed'}`} aria-label="Code">
       <div className="code-bar" role="toolbar" aria-label="Code view">
+        <button type="button" className="code-toggle" aria-expanded={open} aria-label={open ? 'Collapse code' : 'Expand code'} onClick={onToggle}>{open ? '▾' : '▴'}</button>
         <strong>{file}</strong>
         <span className="code-where">{node && code ? (range ? `${node.id}: lines ${range[0] + 1}–${range[1] + 1}` : `${node.id} is not used in the code`) : 'Click a step to jump to its code'}</span>
-        <button type="button" onClick={() => resize(-1)} disabled={size <= SMALLEST} aria-label="Smaller text">A−</button>
-        <button type="button" onClick={() => setSize(DEFAULT)} aria-label="Reset text size">{size} px</button>
-        <button type="button" onClick={() => resize(1)} disabled={size >= LARGEST} aria-label="Larger text">A+</button>
-        <button type="button" className="code-close" onClick={onClose} aria-label="Close code">×</button>
-      </div>
-      <div className="code-body" ref={body} style={{ fontSize: size }} tabIndex={0}>
-        {lines.length ? (
-          <ol style={{ ['--digits' as string]: String(lines.length).length }}>
-            {lines.map((tokens, i) => (
-              <li key={i} data-line={i + 1} className={range && i >= range[0] && i <= range[1] ? 'marked' : undefined}>
-                <span className="number" aria-hidden="true">{i + 1}</span>
-                <code>{tokens.map((t, j) => (t.kind ? <span key={j} className={`tok-${t.kind}`}>{t.text}</span> : t.text))}{'\n'}</code>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p>Fix the problems listed on the right to see the code.</p>
+        {open && (
+          <>
+            <button type="button" onClick={() => resize(-1)} disabled={size <= SMALLEST} aria-label="Smaller text">A−</button>
+            <button type="button" onClick={() => setSize(DEFAULT)} aria-label="Reset text size">{size} px</button>
+            <button type="button" onClick={() => resize(1)} disabled={size >= LARGEST} aria-label="Larger text">A+</button>
+          </>
         )}
       </div>
+      {open && (
+        <div className="code-body" ref={body} style={{ fontSize: size }} tabIndex={0}>
+          {lines.length ? (
+            <ol style={{ ['--digits' as string]: String(lines.length).length }}>
+              {lines.map((tokens, i) => (
+                <li key={i} data-line={i + 1} className={range && i >= range[0] && i <= range[1] ? 'marked' : undefined}>
+                  <span className="number" aria-hidden="true">{i + 1}</span>
+                  <code>{tokens.map((t, j) => (t.kind ? <span key={j} className={`tok-${t.kind}`}>{t.text}</span> : t.text))}{'\n'}</code>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p>The code appears when the pipeline is complete: see the list on the right.</p>
+          )}
+        </div>
+      )}
     </section>
   )
 }

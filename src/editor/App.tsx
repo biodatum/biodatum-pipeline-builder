@@ -17,6 +17,7 @@ import { CodeView } from './CodeView.tsx'
 import { catalogue, learn, sources, templates, testData, tested, tools } from './data.ts'
 import { downloadProject, save } from './download.ts'
 import { Finder } from './Finder.tsx'
+import { FloatingMenu } from './FloatingMenu.tsx'
 import { useHistory } from './history.ts'
 import * as model from './model.ts'
 import { NodeView, typeColor, type ViewNode } from './NodeView.tsx'
@@ -27,6 +28,9 @@ import { Resizer, usePanelWidth } from './Resizer.tsx'
 const nodeTypes = { step: NodeView }
 const STORE = 'biodatum-pipeline-builder:graph'
 const MANAGER_STORE = 'biodatum-pipeline-builder:manager'
+const CODE_STORE = 'biodatum-pipeline-builder:code-open'
+// room for the floating menu above the steps
+const FIT = { padding: { top: '80px', left: '60px', right: 0.05, bottom: 0.05 }, maxZoom: 1 } as const
 const SHORTCUT = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘F' : 'Ctrl+F'
 const TEMPLATE_NAMES: Record<string, string> = { trim_align: 'Trim and align: Nextflow or Snakemake', short_reads: 'Short reads: variants', read_qc: 'Read QC: short and long', assembly_qc: 'Assembly QC', public_variants: 'Public data: variants' }
 
@@ -80,7 +84,16 @@ function Editor() {
   const [nodes, setNodes] = useState<ViewNode[]>([])
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null)
   const [message, setMessage] = useState('')
-  const [preview, setPreview] = useState(false)
+  // the code is shown unless it was collapsed; on a phone it would cover the canvas, so it starts collapsed there
+  const [preview, setPreview] = useState(() => {
+    try {
+      const saved = localStorage.getItem(CODE_STORE)
+      if (saved) return saved === 'true'
+    } catch { /* not saved */ }
+    return window.innerWidth > 900
+  })
+  useEffect(() => { try { localStorage.setItem(CODE_STORE, String(preview)) } catch { /* not saved */ } }, [preview])
+  const [fitAtStart] = useState(() => graph.nodes.length > 0)
   const [jump, setJump] = useState(0)
   const [panelWidth, setPanelWidth] = usePanelWidth()
   const [finding, setFinding] = useState(false)
@@ -170,7 +183,7 @@ function Editor() {
     setGraph(next)
     setSelected(null)
     setMessage('')
-    setTimeout(() => flow.fitView({ padding: 0.1, duration: 200 }), 60)
+    setTimeout(() => flow.fitView({ ...FIT, duration: 200 }), 60)
   }
 
   const openFile = async (input: HTMLInputElement) => {
@@ -222,25 +235,8 @@ function Editor() {
           <option value="" disabled>Start from a workflow…</option>
           {Object.keys(templates).map((t) => <option key={t} value={t}>{TEMPLATE_NAMES[t] ?? t}</option>)}
         </select>
-        <select aria-label="Workflow manager" value={manager} onChange={(e) => setChosen(e.target.value as Manager)}
-          title={'reason' in spec && spec.reason ? `Snakemake is not available: ${spec.reason}` : 'Workflow manager of the downloaded project'}>
-          <option value="nextflow">{MANAGERS.nextflow}</option>
-          <option value="snakemake" disabled={!('files' in spec)}>{MANAGERS.snakemake}</option>
-        </select>
-        {'files' in spec && (
-          <select aria-label="Read layout" value={graph.readLayout ?? 'paired'} onChange={(e) => setGraph((g) => ({ ...g, readLayout: e.target.value as 'single' | 'paired' }))}>
-            <option value="paired">Paired-end reads</option>
-            <option value="single">Single-end reads</option>
-          </select>
-        )}
-        <button type="button" onClick={() => setFinding(true)}>Find <kbd>{SHORTCUT}</kbd></button>
         <button type="button" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">Undo</button>
         <button type="button" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">Redo</button>
-        <button type="button" onClick={() => load(model.arrange(graph, catalogue))}>Arrange</button>
-        <button type="button" onClick={() => file.current?.click()}>Open</button>
-        <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => openFile(e.target)} />
-        <button type="button" onClick={() => save(`${graph.name}.graph.json`, JSON.stringify(graph, null, 2) + '\n', 'application/json')}>Save</button>
-        <button type="button" onClick={() => (!graph.nodes.length || confirm('Remove all steps?')) && load(model.emptyGraph())}>Clear</button>
         <button type="button" aria-pressed={preview} onClick={() => setPreview((p) => !p)}>Code</button>
         <button type="button" disabled={errors.length > 0} onClick={() => save(`${graph.name}.commands.sh`, script(graph, catalogue), 'text/x-shellscript')}>
           Export CLI
@@ -251,7 +247,7 @@ function Editor() {
           disabled={errors.length > 0}
           onClick={() => downloadProject(graph, manager).catch((e) => setMessage(`Download failed: ${e.message}`))}
         >
-          Download {MANAGERS[manager]} project
+          Download Project
         </button>
       </header>
 
@@ -261,12 +257,36 @@ function Editor() {
       )}
 
       <main ref={canvas} onDrop={drop} onDragOver={(e) => e.preventDefault()}>
+        <div className="flow">
+        <FloatingMenu>
+          <select aria-label="Workflow manager" value={manager} onChange={(e) => setChosen(e.target.value as Manager)}
+            title={'reason' in spec && spec.reason ? `Snakemake is not available: ${spec.reason}` : 'Workflow manager of the downloaded project'}>
+            <option value="nextflow">{MANAGERS.nextflow}</option>
+            <option value="snakemake" disabled={!('files' in spec)}>{MANAGERS.snakemake}</option>
+          </select>
+          <select aria-label="Read type" value={'files' in spec ? (graph.readLayout ?? 'paired') : 'samplesheet'} disabled={!('files' in spec)}
+            title={'files' in spec ? 'Layout of the reads of every sample. Long reads are not supported by these tools yet.' : 'For this pipeline the samplesheet decides, sample by sample'}
+            onChange={(e) => setGraph((g) => ({ ...g, readLayout: e.target.value as 'single' | 'paired' }))}>
+            {!('files' in spec) && <option value="samplesheet">Reads: per samplesheet</option>}
+            <option value="paired">Paired-end reads</option>
+            <option value="single">Single-end reads</option>
+            <option value="long" disabled>Long reads (not yet)</option>
+          </select>
+          <button type="button" onClick={() => setFinding(true)}>Find <kbd>{SHORTCUT}</kbd></button>
+          <button type="button" onClick={() => load(model.arrange(graph, catalogue))}>Arrange</button>
+          <button type="button" onClick={() => file.current?.click()}>Open</button>
+          <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => openFile(e.target)} />
+          <button type="button" onClick={() => save(`${graph.name}.graph.json`, JSON.stringify(graph, null, 2) + '\n', 'application/json')}>Save</button>
+          <button type="button" onClick={() => (!graph.nodes.length || confirm('Remove all steps?')) && load(model.emptyGraph())}>Clear</button>
+        </FloatingMenu>
         <ReactFlow
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
           connectionMode={ConnectionMode.Strict}
           minZoom={0.15}
+          fitView={fitAtStart}
+          fitViewOptions={FIT}
           deleteKeyCode={['Delete', 'Backspace']}
           onNodesChange={(changes: NodeChange<ViewNode>[]) => setNodes((n) => applyNodeChanges(changes.filter((c) => c.type !== 'remove'), n))}
           onNodeDragStop={(_e, _node, moved) =>
@@ -297,7 +317,8 @@ function Editor() {
           <Background gap={24} />
           <Controls showInteractive={false} />
         </ReactFlow>
-        {preview && <CodeView code={code} file={MAIN_FILE[manager]} node={graph.nodes.find((n) => n.id === selected)} jump={jump} onClose={() => setPreview(false)} />}
+        </div>
+        <CodeView code={code} file={MAIN_FILE[manager]} node={graph.nodes.find((n) => n.id === selected)} jump={jump} open={preview} onToggle={() => setPreview((p) => !p)} />
         {message && <div className="toast" role="status">{message}<button type="button" onClick={() => setMessage('')} aria-label="Dismiss">×</button></div>}
       </main>
 

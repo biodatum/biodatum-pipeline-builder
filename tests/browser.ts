@@ -57,7 +57,7 @@ async function field(page: Page, label: string, value: string) {
 try {
   const template: Graph = JSON.parse(readFileSync(join(root, 'templates', 'short_reads.json'), 'utf8'))
   const page = await open(1700, 1000)
-  const download = page.getByRole('button', { name: 'Download Nextflow project' })
+  const download = page.getByRole('button', { name: 'Download Project' })
   assert.ok(await download.isDisabled(), 'an empty pipeline cannot be downloaded')
   await page.screenshot({ path: join(shots, '1-empty.png') })
 
@@ -91,8 +91,7 @@ try {
 
   // code preview, extra arguments, deleting, reload
   // code view: highlighting, line numbers, jump to a step, text size
-  await page.getByRole('button', { name: 'Code', exact: true }).click()
-  const view = page.locator('.code-body')
+  const view = page.locator('.code-body') // shown by default
   assert.match(await view.innerText(), /GATK4_HAPLOTYPECALLER/)
   const mainNf = expected['main.nf'].replace(/\n$/, '')
   assert.equal(await view.locator('li').count(), mainNf.split('\n').length, 'one numbered line per line of code')
@@ -124,8 +123,11 @@ try {
   await page.getByRole('button', { name: 'Reset text size' }).click()
   assert.equal(await size(), '13px')
   await page.locator('.code-bar').screenshot({ path: join(shots, '8-code-bar.png') })
-  await page.getByRole('button', { name: 'Close code' }).click()
-  assert.equal(await page.locator('.code').count(), 0)
+  await page.getByRole('button', { name: 'Collapse code' }).click()
+  assert.equal(await page.locator('.code-body').count(), 0)
+  assert.equal(await page.locator('.code-bar').count(), 1, 'the bar stays, to open it again')
+  await page.getByRole('button', { name: 'Expand code' }).click()
+  assert.equal(await page.locator('.code-body').count(), 1)
   console.log('PASS code view')
   // settings, the default toggle and the methods text
   await page.locator('[data-node="trim"] header').click()
@@ -141,9 +143,7 @@ try {
   await field(page, 'Min. read length', '50')
   await page.getByLabel("Sliding-window cut from 3'").check()
   assert.match(await text.innerText(), /shorter than 50 bp[\s\S]*3' end was|shorter than 50 bp[\s\S]*from the 3' end/)
-  await page.getByRole('button', { name: 'Code', exact: true }).click()
   await page.screenshot({ path: join(shots, '9-settings.png') })
-  await page.getByRole('button', { name: 'Close code' }).click()
   await field(page, 'Extra arguments', '-q 20; rm -rf x')
   assert.match(await page.locator('small.error').first().innerText(), /allowed/)
   await field(page, 'Extra arguments', '--length_required 3')
@@ -316,7 +316,6 @@ try {
     assert.equal(await manager.locator('option[value=snakemake]').isDisabled(), true, 'unconverted tools: Nextflow only')
     await p.getByLabel('Start from a workflow').selectOption('trim_align')
     await manager.selectOption('snakemake')
-    await p.getByRole('button', { name: 'Code', exact: true }).click()
     assert.match(await p.locator('.code-body').innerText(), /rule trim:[\s\S]*rule align:/)
     await p.locator('.react-flow__node[data-id="align"]').dispatchEvent('click')
     await p.waitForTimeout(700)
@@ -324,13 +323,13 @@ try {
     await p.screenshot({ path: join(shots, '13-snakemake.png') })
     for (const [choice, main] of [['snakemake', 'Snakefile'], ['nextflow', 'main.nf']] as const) {
       await manager.selectOption(choice)
-      const button = p.getByRole('button', { name: `Download ${choice === 'snakemake' ? 'Snakemake' : 'Nextflow'} project` })
+      const button = p.getByRole('button', { name: 'Download Project' })
       const [got] = await Promise.all([p.waitForEvent('download'), button.click()])
       const files = unzipSync(readFileSync(await got.path()))
       assert.ok(files[`trim-align/${main}`], `${choice}: ${main}`)
       writeFileSync(join(shots, `trim-align-${choice}.zip`), readFileSync(await got.path()))
     }
-    await p.getByLabel('Read layout').selectOption('single')
+    await p.getByLabel('Read type').selectOption('single')
     await p.waitForTimeout(300)
     assert.doesNotMatch(await p.locator('.code-body').innerText(), /_R2/)
     console.log('PASS Nextflow or Snakemake for converted tools')
@@ -391,7 +390,7 @@ try {
   await field(pub, 'Region', 'chr20:10,000,000-10,200,000')
   await pub.waitForTimeout(600)
   await pub.screenshot({ path: join(shots, '8-public.png') })
-  const [saved] = await Promise.all([pub.waitForEvent('download'), pub.getByRole('button', { name: 'Download Nextflow project' }).click()])
+  const [saved] = await Promise.all([pub.waitForEvent('download'), pub.getByRole('button', { name: 'Download Project' }).click()])
   const got = unzipSync(readFileSync(await saved.path()))
   const wanted = generate(publicGraph, loadCatalogue(), loadSources(), loadTestData())
   for (const [path, content] of Object.entries(assemble(wanted, loadModuleFiles(wanted.modules), revision()))) {
