@@ -7,6 +7,7 @@ import { plan } from '../src/generator/spec/plan.ts'
 import { snakemake } from '../src/generator/spec/snakemake.ts'
 import { loadTools } from '../src/load-tools.ts'
 import type { Graph } from '../src/generator/types.ts'
+import { testedVersions } from '../src/generator/versions.ts'
 
 const tools = loadTools()
 const example = (name: string) => JSON.parse(readFileSync(new URL(`../spec/examples/${name}.json`, import.meta.url), 'utf8')) as Graph
@@ -35,7 +36,10 @@ test('both managers get the same settings and methods text', () => {
   }
   assert.match(p.methods, /fastp v1\.4\.0/)
   assert.match(p.methods, /BWA-MEM v0\.7\.19 .* samtools v1\.22\.1/)
-  assert.equal(nf['README.md'].split('## Methods')[1], smk['README.md'].split('## Methods')[1].split('\n## Requirements')[0])
+  const methods = (readme: string) => readme.split('## Methods')[1].split('## Tested versions')[0]
+  assert.equal(methods(nf['README.md']), methods(smk['README.md']))
+  assert.match(nf['README.md'], /\| 25\.04\.6 \| mamba 2\.6\.2 \|/)
+  assert.match(smk['README.md'], /\| 9\.27\.2 \| conda 26\.7\.3 \|/)
 })
 
 test('every variable a script uses is set by both managers', () => {
@@ -66,4 +70,10 @@ test('an invalid graph is refused', () => {
   const graph = example('align')
   graph.edges = graph.edges.filter((e) => e.to !== 'align.index')
   assert.throws(() => plan(graph, tools), /align\.index is not connected/)
+})
+
+test('every recorded run has its versions listed for the site', () => {
+  const records = Object.values(JSON.parse(readFileSync(new URL('../catalogue/tested.json', import.meta.url), 'utf8'))) as { nextflow: string; installer: string }[]
+  for (const r of records)
+    assert.ok(testedVersions.some((v) => v.generator === 'editor' && v.manager === 'Nextflow' && v.version === r.nextflow && v.installer === r.installer), `${r.nextflow} ${r.installer}`)
 })

@@ -3,6 +3,7 @@
     "template": "public_variants",
     "date": "2026-12-21",
     "nextflow": "25.04.6",
+    "installer": "mamba 2.6.2",
     "profile": "test,mamba",
     "tasks": 11
   },
@@ -10,6 +11,7 @@
     "template": "assembly_qc",
     "date": "2026-12-21",
     "nextflow": "25.04.6",
+    "installer": "mamba 2.6.2",
     "profile": "test,mamba",
     "tasks": 4
   },
@@ -17,6 +19,7 @@
     "template": "read_qc",
     "date": "2026-12-21",
     "nextflow": "25.04.6",
+    "installer": "mamba 2.6.2",
     "profile": "test,mamba",
     "tasks": 10
   },
@@ -24,6 +27,7 @@
     "template": "short_reads",
     "date": "2026-12-21",
     "nextflow": "25.04.6",
+    "installer": "mamba 2.6.2",
     "profile": "test,mamba",
     "tasks": 16
   }

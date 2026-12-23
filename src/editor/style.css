@@ -127,3 +127,6 @@ kbd { margin-left: 0.3rem; font-size: 0.7rem; color: var(--muted); border: 1px s
 .methods small { display: block; color: var(--muted); margin-bottom: 0.4rem; }
 .methods .scope { background: #fdecc8; border-radius: 4px; padding: 0.4rem 0.5rem; font-size: 0.8rem; }
 .methods pre { overflow-x: auto; background: var(--ink); color: #e6f4f1; border-radius: 6px; padding: 0.6rem; font-size: 0.75rem; line-height: 1.5; }
+.versions table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.versions th, .versions td { text-align: left; padding: 0.2rem 0.4rem 0.2rem 0; border-bottom: 1px solid var(--line); }
+.versions th { font-weight: 600; color: var(--muted); }

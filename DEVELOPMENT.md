@@ -42,6 +42,9 @@ go into a generator.
 | Real run (`tests/realrun.sh`) | the pipeline completes with the real tools on public data | the "Tested" mark |
 | Comparison between managers | the managers give matching results | releasing a manager |
 
+Every test run notes the versions of the workflow manager and of conda or mamba. They go into `catalogue/versions.json`, which the site and
+the generated READMEs show; a row is added only for a run that happened.
+
 "Tested" is recorded per workflow manager, only by the tests, never by hand. It means the pipeline completed, not that its results are right.
 Snakemake and Ginkgo have no stub or real-run scripts yet; they are written with the generator.
 

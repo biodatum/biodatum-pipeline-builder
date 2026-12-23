@@ -10,6 +10,7 @@ import type { Graph } from '../generator/types.ts'
 import { generate } from '../generator/generate.ts'
 import { REPO, type Revision } from '../generator/assemble.ts'
 import { validate } from '../generator/validate.ts'
+import { testedVersions } from '../generator/versions.ts'
 import { CodeView } from './CodeView.tsx'
 import { catalogue, learn, sources, templates, testData, tested } from './data.ts'
 import { downloadProject, save } from './download.ts'
@@ -87,7 +88,7 @@ function Editor() {
   const errors = useMemo(() => (graph.nodes.length ? validate(graph, catalogue).errors : ['Add an input (samplesheet or public reads) and some tools, or start from a workflow.']), [graph])
   const code = useMemo(() => (preview && !errors.length ? generate(graph, catalogue, sources, testData).files['main.nf'] : ''), [graph, errors, preview])
   const record = useMemo(() => (errors.length ? undefined : tested[fingerprint(graph, catalogue, sources, testData)]), [graph, errors])
-  const testedNote = record && `This exact code ran to completion (${record.tasks} tasks, ${record.date}, Nextflow ${record.nextflow}, -profile ${record.profile}) on small public data. The results were not checked for correctness.`
+  const testedNote = record && `This exact code ran to completion (${record.tasks} tasks, ${record.date}, Nextflow ${record.nextflow}, ${record.installer}, -profile ${record.profile}) on small public data. The results were not checked for correctness.`
 
   useEffect(() => setNodes((previous) => toView(graph, errors, selected, previous)), [graph, errors, selected])
   useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify(graph)) } catch { /* not saved */ } }, [graph])
@@ -282,6 +283,18 @@ function Editor() {
             </>
           )}
           <p className="muted">Matching data types does not make a pipeline scientifically sound: check the steps and settings. Your pipeline stays in this browser; nothing is uploaded.</p>
+        </section>
+        <section className="versions">
+          <h2>Tested versions</h2>
+          <table>
+            <thead><tr><th>Workflow manager</th><th>Built with</th><th>Date</th></tr></thead>
+            <tbody>
+              {testedVersions.filter((v) => v.generator === 'editor').map((v) => (
+                <tr key={v.installer} title={v.covered}><td>{v.manager} {v.version}</td><td>{v.installer}</td><td>{v.date}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted">Test runs on small public data. Other versions may work but have not been tried.</p>
         </section>
         <footer className="legal muted">
           <p><strong>In active development:</strong> tools, settings and generated code can change at any time. Check every pipeline before you rely on it.</p>

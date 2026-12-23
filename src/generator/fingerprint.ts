@@ -3,7 +3,7 @@ import { generate } from './generate.ts'
 import type { Catalogue, Graph, Sources, TestData } from './types.ts'
 
 /** A successful end-to-end run of exactly this code on the test data. */
-export interface TestRecord { template: string; date: string; nextflow: string; profile: string; tasks: number }
+export interface TestRecord { template: string; date: string; nextflow: string; installer: string; profile: string; tasks: number }
 
 /** Everything that affects execution. Name, description, canvas positions and the README do not. */
 export function fingerprint(graph: Graph, catalogue: Catalogue, sources: Sources, testData: TestData): string {

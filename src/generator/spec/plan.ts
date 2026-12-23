@@ -2,6 +2,7 @@
 import { argumentsOf, methodsOf } from '../options.ts'
 import type { Catalogue, Column, Graph, GraphNode, OptionSpec } from '../types.ts'
 import { validate, type Connection } from '../validate.ts'
+import { testedSection } from '../versions.ts'
 
 export interface ToolInput { id: string; accepts: string[]; files: 'one' | 'reads' | 'many' | 'directory'; optional?: boolean; says?: string }
 export interface ToolOutput { id: string; type: string; path?: string; paired?: string[]; single?: string[]; directory?: boolean }
@@ -141,5 +142,6 @@ ${run}
 
 ## Methods (draft)
 ${p.methods}
-`
+
+${testedSection('command line', manager)}`
 }

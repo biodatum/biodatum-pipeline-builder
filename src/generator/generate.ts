@@ -2,6 +2,7 @@ import { argumentsOf } from './options.ts'
 import { DATASETS, PUBLIC_MODULES, REGION, SEED, chromosomeOf } from './public.ts'
 import type { Catalogue, Column, Graph, GraphNode, Slot, Sources, TestData } from './types.ts'
 import { validate, type Connection } from './validate.ts'
+import { testedSection } from './versions.ts'
 
 type ModuleNode = Extract<GraphNode, { type: 'module' }>
 type PublicNode = Extract<GraphNode, { type: 'public' }>
@@ -389,6 +390,7 @@ ${rows.join('\n')}
 
 Modules are copied unchanged from ${Object.entries(sources).map(([org, s]) => `[${org}](${s.url.replace(/\.git$/, '')}) at \`${s.commit.slice(0, 7)}\``).join(' and ')}, both MIT licensed (see \`modules/<org>/LICENSE\`). Each tool has its own licence.${fetched ? ' The modules in \`modules/local\` come with the builder (MIT).' : ''}
 
+${testedSection('editor', 'Nextflow')}
 ## What was checked
 The builder only connects inputs and outputs whose data types match. It does not check that a combination of steps is scientifically appropriate: review the pipeline and the parameters before using the results.
 `

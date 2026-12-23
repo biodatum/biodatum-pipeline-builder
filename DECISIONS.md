@@ -6,6 +6,7 @@ Newest first within each section. A decision is changed by adding a new dated en
 
 | Date | Decision | Reason | Consequence |
 |---|---|---|---|
+| 2026-12-23 | The website states the Snakemake, Nextflow and conda/mamba versions everything was tested with. | Users need to know which versions are known to work. | `catalogue/versions.json` feeds the site and the generated READMEs; a new test with new versions adds a row. |
 | 2026-12-23 | One read layout (single-end or paired) per pipeline, chosen in the builder. | Output names differ between layouts, and Snakemake needs them fixed. | A samplesheet cannot mix layouts. |
 | 2026-12-23 | The new design is developed on the branch `dev` and merged into `main` after testing. | A push to `main` deploys the live site. | `main` keeps the current generator until then. |
 | 2026-12-23 | The builder may stop using nf-core modules and `biodatum/nf-modules`, on condition that the generated Nextflow pipeline is still modular: one module per tool, delivered with the pipeline. | Users should get modules they can read and reuse. | Generated modules follow nf-core conventions but are not nf-core modules; `nf-core modules update` does not apply to them. |

@@ -1,0 +1,8 @@
+{
+  "tested": [
+    { "generator": "editor", "manager": "Nextflow", "version": "25.04.6", "installer": "mamba 2.6.2", "covered": "all four workflows, test profile", "date": "2026-12-21" },
+    { "generator": "editor", "manager": "Nextflow", "version": "25.04.6", "installer": "conda 24.5.0", "covered": "assembly QC and public-data workflows, test profile", "date": "2026-12-21" },
+    { "generator": "command line", "manager": "Nextflow", "version": "25.04.6", "installer": "mamba 2.6.2", "covered": "trim, align, report on public HG002 reads (paired-end)", "date": "2026-12-23" },
+    { "generator": "command line", "manager": "Snakemake", "version": "9.27.2", "installer": "conda 26.7.3", "covered": "trim, align, report on public HG002 reads (paired-end)", "date": "2026-12-23" }
+  ]
+}
