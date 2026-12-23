@@ -29,6 +29,7 @@ For a failure, note the test number, what you did, what you saw, the browser, an
 | A7 | **Undo**, then **Redo** (icons, then Ctrl+Z and Ctrl+Shift+Z). | The setting goes back and returns. |
 | A8 | Delete the **align** step (select it, press Delete). | "To do" lists what is missing, and **Download → Download Project** is disabled. Undo restores it. |
 | A9 | Press **Find** (or Ctrl+F), search for `mosdepth`, add it, and connect it by dragging between the dots. | The step is added. To finish it you also need a step that makes the BAM index (samtools index). |
+| A9b | Press the cog next to **Filter tools**, untick one menu, reload the page, then use the filter to search for a tool of that menu. | The menu stays hidden after the reload ("1 hidden"), and the filter still finds its tools. |
 | A10 | Try to connect two ports that do not fit (for example reads into the BWA index input). | No connection, and a message that says why. |
 | A11 | Move some steps around, press **Arrange**. Drag the floating menu by its grip. | Steps are tidied; the menu moves and hides nothing you need. |
 | A12 | Press **Save**, then **Clear** (confirm), then **Open** the saved `.graph.json`. | The same pipeline comes back. |

@@ -323,6 +323,25 @@ try {
   assert.equal(await tool.count(), 1)
   console.log('PASS collapsible headings')
 
+  // the cog: menus can be taken out of the list, and the choice is kept
+  const cog = page.getByRole('button', { name: 'Choose the menus' })
+  await cog.click()
+  assert.equal(await page.getByRole('checkbox', { name: 'Inputs' }).count(), 0, 'the inputs cannot be hidden')
+  await page.getByRole('checkbox', { name: 'Variants' }).uncheck()
+  await page.screenshot({ path: join(shots, '17-menus.png') })
+  assert.equal(await tool.count(), 0, 'a hidden menu has no tools in the list')
+  await page.reload()
+  await page.getByRole('button', { name: '1 hidden' }).waitFor()
+  assert.equal(await tool.count(), 0, 'the choice is remembered')
+  await page.getByLabel('Filter tools').fill('haplotype')
+  assert.equal(await tool.count(), 1, 'the filter still finds a hidden tool')
+  await page.getByLabel('Filter tools').fill('')
+  await cog.click()
+  await page.getByRole('checkbox', { name: 'Variants' }).check()
+  assert.equal(await tool.count(), 1)
+  await cog.click()
+  console.log('PASS menu settings')
+
   // adjustable right panel
   const aside = page.locator('aside')
   const handle = page.getByRole('separator', { name: 'Panel width' })
