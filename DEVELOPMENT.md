@@ -1,0 +1,75 @@
+# Development rules
+
+2026-12-23, draft. Items marked **(proposed)** have not been decided. Why the design is as it is: `DECISIONS.md`.
+
+These rules apply to the manager-agnostic builder developed on `dev`. The generator on `main` still reads `catalogue/modules/` and copies
+nf-core and Biodatum modules; for it, `README.md` applies.
+
+## 1. Where things are
+| Path | Holds |
+|---|---|
+| `spec/tools/<id>/` | one tool: `tool.yml`, `run.sh`, `environment.yml` |
+| `spec/tool.schema.json` | format of `tool.yml` |
+| `spec/README.md` | what `run.sh` can rely on |
+| `src/generator/` | graph validation and one generator per workflow manager; no filesystem or browser dependencies |
+| `templates/` | pipeline graphs |
+| `tests/` | unit, browser, stub and real runs |
+
+A generator only does wiring: it stages the inputs, sets the variables and calls `run.sh`. A tool's command, flags and methods text never
+go into a generator.
+
+## 2. Adding a tool
+1. Test that it is one step that is useful on its own.
+2. Write `tool.yml`, `run.sh` and `environment.yml`; `tool.yml` must pass the schema.
+3. In `run.sh`: only the variables in `spec/README.md`, only the output names listed in `tool.yml`, no workflow-manager syntax, and a clear
+   error when something is missing.
+4. Pin exact versions in `environment.yml` and add the lock file.
+5. Check every option's flag and default against the help or source of the **pinned** version.
+6. Write the methods text. It describes what `run.sh` does, fixed arguments included; `[...]` marks what the author fills in.
+7. Test it: single-end and paired if it takes reads, with and without each optional input, on public or synthetic data.
+
+## 3. Changing a tool
+- A version change means editing `environment.yml`, updating the lock file, re-checking options and methods text, and running the tests again.
+- A change to `run.sh` means checking the methods text and running the tests again.
+- Test records that no longer match the code are removed by the fingerprint, not edited.
+
+## 4. Testing
+| Level | Shows | Needed for |
+|---|---|---|
+| Unit tests (`npm test`) | schema, validation, generated files | every commit |
+| Browser test (`npm run test:browser`) | the editor works | merging into `main` |
+| Stub run (`npm run test:stub` for Nextflow) | wiring | merging into `main` |
+| Real run (`tests/realrun.sh`) | the pipeline completes with the real tools on public data | the "Tested" mark |
+| Comparison between managers | the managers give matching results | releasing a manager |
+
+"Tested" is recorded per workflow manager, only by the tests, never by hand. It means the pipeline completed, not that its results are right.
+Snakemake and Ginkgo have no stub or real-run scripts yet; they are written with the generator.
+
+## 5. Matching results **(proposed)**
+Run each manager on the same public data, with the same environments and the same CPUs and memory per step, and compare:
+
+| Output | Must be identical |
+|---|---|
+| Reads (FASTQ) | read names, sequences and qualities, in any order |
+| Alignments (BAM) | records, ignoring order among equal positions; headers may differ in `@PG` |
+| Variants (VCF) | position, alleles and genotype of every record |
+| Reports and metrics | the numbers; dates, paths and command lines may differ |
+
+The CPUs must be equal because some tools, `bwa mem` among them, can give different results with a different number of threads.
+A difference is explained and written down, or the manager is not released.
+
+## 6. Branches and release
+- Work on `dev` or a branch from it. `main` deploys the live site on every push.
+- Before merging into `main`: unit, browser and stub tests and the type check pass, and every template offered has a real run for each
+  manager offered.
+- Nothing is pushed or merged without review.
+
+## 7. Public repository
+- No private data, sample names, identifiers or local paths, in files or history. Check before pushing.
+- Test data are public or synthetic.
+- Each tool keeps its own licence; a tool whose licence restricts use is not added without saying so to the user of the builder.
+
+## 8. Not yet in place
+- The generators do not read `spec/`; no lock files there; no test checks `tool.yml` against the schema.
+- The three draft tools have run only with unpinned local versions.
+- No comparison script.
