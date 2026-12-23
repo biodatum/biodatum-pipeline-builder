@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PUBLIC_MODULES } from '../src/generator/public.ts'
 import { loadCatalogue, loadModuleFiles, root } from '../src/load.ts'
-import { loadTools } from '../src/load-tools.ts'
+import { loadFetchEnvironment, loadTools } from '../src/load-tools.ts'
 
 const out = join(root, 'src', 'editor', 'generated')
 mkdirSync(out, { recursive: true })
@@ -11,3 +11,4 @@ writeFileSync(join(out, 'modules.json'), JSON.stringify(loadModuleFiles([...Obje
 console.log('wrote src/editor/generated/modules.json')
 writeFileSync(join(out, 'tools.json'), JSON.stringify(loadTools()))
 console.log('wrote src/editor/generated/tools.json')
+writeFileSync(join(out, 'fetch.json'), JSON.stringify(loadFetchEnvironment()))

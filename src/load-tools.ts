@@ -2,7 +2,9 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
+import type { Resources } from './generator/spec/project.ts'
 import type { ToolSpec, Tools } from './generator/spec/plan.ts'
+import { loadTestData } from './load.ts'
 
 export function loadTools(dir = join(import.meta.dirname, '..', 'spec', 'tools')): Tools {
   return Object.fromEntries(readdirSync(dir).sort().map((id) => {
@@ -13,3 +15,7 @@ export function loadTools(dir = join(import.meta.dirname, '..', 'spec', 'tools')
     return [id, { spec: parse(read('tool.yml')) as ToolSpec, script: read('run.sh'), environment, versions }]
   }))
 }
+
+export const loadFetchEnvironment = () => readFileSync(join(import.meta.dirname, '..', 'spec', 'fetch', 'environment.yml'), 'utf8')
+
+export const loadResources = (): Resources => ({ tools: loadTools(), testData: loadTestData(), fetchEnvironment: loadFetchEnvironment() })

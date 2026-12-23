@@ -1,0 +1,61 @@
+schema: 1
+id: inspector
+label: Inspector
+category: Assembly
+summary: Assembly errors from long reads
+resources:
+  threads: 12
+  memory_gb: 72
+inputs:
+- id: assembly
+  accepts:
+  - assembly
+  - fasta
+  files: one
+- id: reads
+  accepts:
+  - long_reads
+  files: one
+outputs:
+- id: summary
+  type: table
+  path: '{prefix}.inspector.summary_statistics'
+- id: structural_errors
+  type: table
+  path: '{prefix}.inspector.structural_error.bed'
+report_versions:
+  inspector: inspector.py --version 2>&1 | sed "s/.*_v//"
+methods: The assembly was evaluated without a reference with Inspector v{inspector} (Chen et al. 2021, Genome Biology 22:312;
+  doi:10.1186/s13059-021-02527-4), using Nanopore reads (--datatype nanopore). Its QV is based on the long reads and is not
+  comparable with a k-mer QV.
+extra_files:
+- '{prefix}.inspector.small_scale_error.bed'
+- '{prefix}.inspector.Inspector.log'
+options:
+- key: min_contig
+  label: Min. contig length
+  flag: --min_contig_length
+  type: int
+  default: 10000
+  min: 0
+  max: 1000000000
+  help: Shorter contigs are not evaluated.
+  say: Contigs shorter than {v} bp were not evaluated.
+- key: min_contig_errors
+  label: Min. contig for assembly errors
+  flag: --min_contig_length_assemblyerror
+  type: int
+  default: 1000000
+  min: 0
+  max: 1000000000
+  help: Contigs checked for large errors.
+  say: Structural errors were searched in contigs of at least {v} bp.
+- key: min_error_size
+  label: Min. assembly error size
+  flag: --min_assembly_error_size
+  type: int
+  default: 50
+  min: 1
+  max: 1000000
+  help: Smaller events are counted as small-scale errors.
+  say: The minimum assembly error size was {v} bp.

@@ -1,0 +1,21 @@
+schema: 1
+id: giab_reads
+label: GIAB reads
+category: Public data
+summary: Reads of a region of HG002
+resources:
+  threads: 2
+  memory_gb: 12
+inputs: []
+outputs:
+- id: reads
+  type: reads
+  paired:
+  - '{prefix}_R1.fastq.gz'
+  - '{prefix}_R2.fastq.gz'
+  single:
+  - '{prefix}.fastq.gz'
+report_versions:
+  samtools: samtools version | sed '1!d;s/.* //'
+methods: Illumina read pairs of Genome in a Bottle HG002 (about 60x, GRCh38; Zook et al. 2016, doi:10.1038/sdata.2016.25)
+  overlapping the region were extracted from the remote alignment file with samtools v{samtools}.

@@ -6,7 +6,7 @@ import { assemble } from '../src/generator/assemble.ts'
 import { generate } from '../src/generator/generate.ts'
 import { specProject } from '../src/generator/spec/project.ts'
 import { loadCatalogue, loadModuleFiles, loadSources, loadTestData } from '../src/load.ts'
-import { loadTools } from '../src/load-tools.ts'
+import { loadResources } from '../src/load-tools.ts'
 
 const none = { hash: '', date: '', modified: false }
 const template = (name: string) => JSON.parse(readFileSync(new URL(`../templates/${name}.json`, import.meta.url), 'utf8'))
@@ -24,7 +24,7 @@ function check(files: Record<string, string>) {
 test('every generated file that can carry a comment has the disclaimer', () => {
   const project = generate(template('short_reads'), loadCatalogue(), loadSources(), loadTestData())
   check(assemble(project, loadModuleFiles(project.modules), none))
-  for (const manager of ['nextflow', 'snakemake'] as const) check(specProject(manager, template('trim_align'), loadTools(), none))
+  for (const manager of ['nextflow', 'snakemake'] as const) check(specProject(manager, template('trim_align'), loadResources(), none))
 })
 
 test('the first line of a script stays first', () => {

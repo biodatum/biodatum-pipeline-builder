@@ -1,4 +1,4 @@
-# Tool definitions (draft 1; not used by the editor yet)
+# Tool definitions (draft 1)
 
 Generate a project from them: `node src/cli-spec.ts <nextflow|snakemake> spec/examples/align.json <new directory>`.
 
@@ -36,7 +36,8 @@ Rules:
 ## Differences from today's catalogue
 - Inputs that the nf-core modules use only for CRAM (`fasta` of `bwa_mem`, `mosdepth`, `picard_markduplicates`) are left out, as is the
   optional `fai` input of `samtools_faidx`.
-- `fastqc` takes short reads only.
+- The public-data source is three tools (`giab_reference`, `giab_reads`, `giab_truth`) that the planner adds for a `public` node.
+  `spec/fetch/` pins the downloader for web addresses in a Snakemake samplesheet.
 - `bwa_mem` has no `fasta` input (the nf-core module uses it only for CRAM output).
 - `multiqc` has only the `reports` input (the others could not be connected in the editor).
 - `ext.args`/`ext.prefix` in `catalogue` `config` are replaced by lines in `run.sh`.

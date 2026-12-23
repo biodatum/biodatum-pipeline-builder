@@ -15,7 +15,7 @@ inputs:
 outputs:
 - id: index
   type: bwa_index
-  path: bwa
+  path: '{prefix}.bwa'
   directory: true
 report_versions:
   bwa: 'bwa 2>&1 | sed -n ''s/^Version: //p'''

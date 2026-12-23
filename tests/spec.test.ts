@@ -3,11 +3,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { nextflow } from '../src/generator/spec/nextflow.ts'
-import { toSpecGraph } from '../src/generator/spec/convert.ts'
+import { CONVERTED, toSpecGraph } from '../src/generator/spec/convert.ts'
+import { loadCatalogue } from '../src/load.ts'
 import { specProject } from '../src/generator/spec/project.ts'
 import { plan } from '../src/generator/spec/plan.ts'
 import { snakemake } from '../src/generator/spec/snakemake.ts'
-import { loadTools } from '../src/load-tools.ts'
+import { loadResources, loadTools } from '../src/load-tools.ts'
 import type { Graph } from '../src/generator/types.ts'
 import { testedVersions } from '../src/generator/versions.ts'
 
@@ -89,15 +90,42 @@ test('an invalid graph is refused', () => {
 })
 
 test('every recorded run has its versions listed for the site', () => {
-  const records = Object.values(JSON.parse(readFileSync(new URL('../catalogue/tested.json', import.meta.url), 'utf8'))) as { nextflow: string; installer: string }[]
+  const records = Object.values(JSON.parse(readFileSync(new URL('../catalogue/tested.json', import.meta.url), 'utf8'))) as { manager: string; version: string; installer: string }[]
   for (const r of records)
-    assert.ok(testedVersions.some((v) => v.generator === 'editor' && v.manager === 'Nextflow' && v.version === r.nextflow && v.installer === r.installer), `${r.nextflow} ${r.installer}`)
+    assert.ok(testedVersions.some((v) => v.manager.toLowerCase() === r.manager && v.version === r.version && v.installer === r.installer), `${r.manager} ${r.version} ${r.installer}`)
 })
 
-test('the editor workflows convert and build for both managers; others say why not', () => {
-  for (const name of ['trim_align', 'short_reads'])
+test('every editor workflow builds for both managers', () => {
+  const none = { hash: '', date: '', modified: false }
+  for (const name of ['trim_align', 'short_reads', 'read_qc', 'assembly_qc', 'public_variants'])
     for (const manager of ['nextflow', 'snakemake'] as const)
-      assert.ok(specProject(manager, template(name), tools, { hash: '', date: '', modified: false })['pipeline.graph.json'].includes('nf-core/fastp'))
-  const long = toSpecGraph(template('read_qc'))
-  assert.ok('reason' in long && /not converted yet: .*nf-core\/chopper/.test(long.reason))
+      assert.ok(specProject(manager, template(name), loadResources(), none)['pipeline.graph.json'])
+})
+
+test('public data: three downloads, settings that can be changed, and a test of its own', () => {
+  const files = specProject('snakemake', template('public_variants'), loadResources(), { hash: '', date: '', modified: false })
+  assert.match(files.Snakefile, /rule public_reads:/)
+  assert.match(files.Snakefile, /PARAMS\["region"\]/)
+  assert.match(files['README.md'], /snakemake --use-conda --cores 4\n/)
+  const nf = specProject('nextflow', template('public_variants'), loadResources(), { hash: '', date: '', modified: false })
+  assert.match(nf['conf/modules.config'], /\$\{params\.region\}/)
+  assert.match(nf['nextflow.config'], /region\s+= 'chr20:10000000-10200000'/)
+})
+
+test('samples may lack columns that no step needs together, and test data is included', () => {
+  const files = specProject('nextflow', template('read_qc'), loadResources(), { hash: '', date: '', modified: false })
+  assert.match(files['main.nf'], /filter \{ _meta, row -> row\.long_reads \}/)
+  assert.match(files['assets/test_samplesheet.csv'], /^sample,fastq_1,fastq_2,long_reads\nhuman1,https/)
+  assert.match(files['nextflow.config'], /test \{/)
+})
+
+// the editor shows versions, settings and methods from the catalogue: they must be those of the downloaded project
+test('the catalogue of the editor agrees with the tool definitions', () => {
+  const catalogue = loadCatalogue()
+  for (const [module, { tool }] of Object.entries(CONVERTED)) {
+    const [shown, built] = [catalogue[module], tools[tool]]
+    assert.ok(Object.values(built.versions).includes(shown.version), `${module}: version ${shown.version} is not in spec/tools/${tool}/environment.yml`)
+    assert.deepEqual(built.spec.options ?? [], shown.options ?? [], `${module}: settings`)
+    assert.deepEqual(built.spec.outputs.map((o) => o.id).filter((o) => o in shown.outputs).sort(), Object.keys(shown.outputs).sort(), `${module}: outputs`)
+  }
 })

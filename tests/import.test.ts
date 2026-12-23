@@ -5,10 +5,10 @@ import { strToU8, zipSync } from 'fflate'
 import { readPipeline } from '../src/editor/importFile.ts'
 import { embeddedGraph, embedGraph, stripMarker } from '../src/generator/marker.ts'
 import { specProject } from '../src/generator/spec/project.ts'
-import { loadTools } from '../src/load-tools.ts'
+import { loadResources } from '../src/load-tools.ts'
 
 const graph = JSON.parse(readFileSync(new URL('../templates/short_reads.json', import.meta.url), 'utf8'))
-const project = (manager: 'nextflow' | 'snakemake') => specProject(manager, graph, loadTools(), { hash: '', date: '', modified: false })
+const project = (manager: 'nextflow' | 'snakemake') => specProject(manager, graph, loadResources(), { hash: '', date: '', modified: false })
 
 test('main.nf, the Snakefile and the zip give the pipeline back', () => {
   for (const [manager, main] of [['nextflow', 'main.nf'], ['snakemake', 'Snakefile']] as const) {

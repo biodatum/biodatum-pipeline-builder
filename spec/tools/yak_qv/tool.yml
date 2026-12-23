@@ -1,0 +1,46 @@
+schema: 1
+id: yak_qv
+label: yak QV
+category: Assembly
+summary: Consensus quality of an assembly
+resources:
+  threads: 2
+  memory_gb: 12
+inputs:
+- id: assembly
+  accepts:
+  - assembly
+  - fasta
+  files: one
+- id: yak
+  accepts:
+  - yak
+  files: one
+outputs:
+- id: qv
+  type: table
+  path: '{prefix}.qv.txt'
+report_versions:
+  yak: yak version
+methods: The consensus quality value (QV) of the assembly was estimated with yak v{yak} (github.com/lh3/yak) from k-mers of
+  independent short reads.
+extra_files:
+- '{prefix}.qv.log'
+options:
+- key: min_length
+  label: Min. sequence length
+  flag: -l
+  type: int
+  default: 0
+  min: 0
+  max: 1000000000
+  help: Shorter sequences are skipped. 0 = all.
+  say: Sequences shorter than {v} bp were skipped.
+  quiet: 0
+- key: per_sequence
+  label: QV per sequence
+  flag: -p
+  type: flag
+  default: false
+  help: Also report each sequence.
+  say: QV was also reported per sequence.

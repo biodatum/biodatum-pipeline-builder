@@ -10,6 +10,7 @@ inputs:
 - id: reads
   accepts:
   - reads
+  - long_reads
   files: reads
 outputs:
 - id: zip

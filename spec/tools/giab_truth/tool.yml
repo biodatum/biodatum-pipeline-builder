@@ -1,0 +1,23 @@
+schema: 1
+id: giab_truth
+label: GIAB benchmark
+category: Public data
+summary: Known variants of HG002 in the region
+resources:
+  threads: 1
+  memory_gb: 6
+inputs: []
+outputs:
+- id: vcf
+  type: vcf
+  path: '{prefix}.truth.vcf.gz'
+- id: tbi
+  type: tbi
+  path: '{prefix}.truth.vcf.gz.tbi'
+- id: bed
+  type: bed
+  path: '{prefix}.confident.bed'
+report_versions:
+  htslib: tabix --version | sed "1!d;s/.* //"
+methods: The benchmark variants of HG002 (Genome in a Bottle v4.2.1; Wagner et al. 2022, doi:10.1016/j.xgen.2022.100128) and
+  their high-confidence regions were taken for the region with tabix (htslib v{htslib}).

@@ -20,10 +20,10 @@ For a failure, note the test number, what you did, what you saw, the browser, an
 | # | Task | You should see |
 |---|---|---|
 | A1 | Look at the page without clicking anything. | A palette of steps, an empty canvas with a floating menu, a side panel. The code view is collapsed and something signals that it opens. |
-| A2 | Choose **Start from a workflow → Trim and align: Nextflow or Snakemake**. | Five connected steps, "Ready" in the side panel, "Not tested" in the header. |
+| A2 | Choose **Start from a workflow → Trim and align: Nextflow or Snakemake**. | Five connected steps, "Ready" in the side panel, "Not tested" in the header (no public test data has a BWA index). |
 | A3 | Open the code view, click the **align** step, then collapse the view again. | The code of the project, moved to the part for that step. |
 | A4 | In the floating menu switch **Nextflow → Snakemake** and back, with the code view open. | The code changes between `main.nf` and `Snakefile`. The steps stay as they are. |
-| A5 | Switch the read type to **Single-end reads**, then look at the samplesheet columns and the Methods text. | `fastq_2` is gone. "Long reads" cannot be chosen. |
+| A5 | Switch the read type to **Single-end reads**, then look at the samplesheet columns and the Methods text. | `fastq_2` is gone. The setting applies to all short reads of the pipeline. |
 | A6 | Click the **trim** step, change one setting (for example the minimum read length). | The change appears in the code and in the Methods text. |
 | A7 | **Undo**, then **Redo** (icons, then Ctrl+Z and Ctrl+Shift+Z). | The setting goes back and returns. |
 | A8 | Delete the **align** step (select it, press Delete). | "To do" lists what is missing, and **Download Project** is disabled. Undo restores it. |
@@ -36,7 +36,7 @@ For a failure, note the test number, what you did, what you saw, the browser, an
 | A15 | **Clear**, then **Open** the Snakemake `.zip`. | The pipeline comes back, the manager is set to Snakemake, no warning. |
 | A16 | Change a command in the unpacked `Snakefile` and **Open** that file. | The pipeline opens with a warning that the hand changes were **not** imported. |
 | A17 | **Open** a script that the builder did not write. | A clear refusal; your current pipeline is untouched. |
-| A18 | Load **Read QC: short and long**. | Snakemake and the read type are greyed out, and you can find out why. |
+| A18 | Load the other workflows (**Read QC**, **Assembly QC**, **Public data**) and switch the manager. | Both managers work for each; "✓ Tested" in the header. For public data the read type is fixed to paired. |
 | A19 | Press **Request**. Do not submit unless you mean to: the issue is public. | GitHub opens a new issue with questions filled in and a warning about private data. |
 | A20 | Read "Tested versions" in the side panel. | You understand which versions were tried, and what was not. |
 | A21 | Narrow the window to about phone width. | Still readable and usable. |
@@ -51,7 +51,7 @@ The runs use the **Genome in a Bottle HG002** reads of a 200 kb region of chromo
 nextflow run main.nf -profile mamba
 ```
 
-*Expected:* all tasks complete; `results/public/` holds reads, `chr20.fa` and the known variants, and `results/bwa_index/bwa` the index.
+*Expected:* all tasks complete; `results/public/` holds reads, `reference.fa` and the known variants, and `results/bwa_index/bwa_index.bwa` the index.
 
 Set `DATA` to that `results` folder and make the samplesheet:
 
@@ -63,14 +63,14 @@ printf 'sample,fastq_1,fastq_2\nHG002,%s,%s\n' $DATA/public/HG002_R1.fastq.gz $D
 **B2. Trim and align.** Run the two downloads of test A14, each in its own folder, following their READMEs:
 
 ```
-nextflow run main.nf -profile mamba --input /path/samplesheet.csv --bwa_index $DATA/bwa_index/bwa --max_cpus 8
-snakemake --use-conda --cores 8 --config input=/path/samplesheet.csv bwa_index=$DATA/bwa_index/bwa
+nextflow run main.nf -profile mamba --input /path/samplesheet.csv --bwa_index $DATA/bwa_index/bwa_index.bwa --max_cpus 8
+snakemake --use-conda --cores 8 --config input=/path/samplesheet.csv bwa_index=$DATA/bwa_index/bwa_index.bwa
 ```
 
 *Expected:* both finish; `results/report/multiqc_report.html` shows the sample `HG002` with almost all reads mapped.
 
-**B3. Short-read variants.** Load **Short reads: variants**, download for both managers, run with `--fasta $DATA/public/chr20.fa`
-(Snakemake: `fasta=$DATA/public/chr20.fa`) in place of the index. Indexing the chromosome takes a few minutes.
+**B3. Short-read variants.** Load **Short reads: variants**, download for both managers, run with `--fasta $DATA/public/reference.fa`
+(Snakemake: `fasta=$DATA/public/reference.fa`) in place of the index. Indexing the chromosome takes a few minutes.
 
 *Expected:* both finish with `results/call/HG002.vcf.gz`, about 500 records (501 in our run).
 
@@ -98,6 +98,10 @@ check on easy data, not an accuracy benchmark.
 file input), download, run, and check that the change shows up in the command (Nextflow: `.command.sh` in the task's work folder;
 Snakemake: the job's log) and that the Methods text describes what ran.
 
+**B8. Long reads and assemblies.** For **Read QC: short and long** and **Assembly QC**, download and run the built-in test
+(`nextflow run main.nf -profile test,mamba`; `snakemake --use-conda --cores 4 --configfile test/config.yaml`). *Expected:* all
+tasks finish for both. Then run one of them on a small data set of your own that is public.
+
 **B7. Export CLI.** Load any workflow, press **Export CLI**, read the script. *Question:* could you run the steps by hand from it?
 
 ## Part C. Open questions
@@ -109,7 +113,8 @@ Snakemake: the job's log) and that the Methods text describes what ran.
 
 ## Known limits (no need to report)
 
-- Snakemake and the read type switch work only for pipelines made entirely of the converted short-read tools.
-- "Trim and align" and "Short reads: variants" show "Not tested": the new generators do not record test runs or write a test profile yet.
-- Long reads are not supported by the converted tools.
+- Paired or single-end is one setting for the whole pipeline; samples cannot be mixed.
+- "Trim and align" shows "Not tested".
+- "Export CLI" and the command shown in the side panel are written separately from the project's scripts and may differ in detail.
+- With several threads, filtered long reads can be in a different order from run to run.
 - Open restores the pipeline stored in a generated file, not edits made to the code.

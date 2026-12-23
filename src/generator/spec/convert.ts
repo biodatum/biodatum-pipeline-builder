@@ -6,7 +6,7 @@ export const CONVERTED: Record<string, { tool: string; unused: string[] }> = {
   'nf-core/fastp': { tool: 'fastp', unused: [] },
   'nf-core/bwa/mem': { tool: 'bwa_mem', unused: ['fasta'] }, // used by the nf-core module for CRAM output only
   'nf-core/multiqc': { tool: 'multiqc', unused: [] },
-  'nf-core/fastqc': { tool: 'fastqc', unused: [] }, // short reads only
+  'nf-core/fastqc': { tool: 'fastqc', unused: [] },
   'nf-core/bwa/index': { tool: 'bwa_index', unused: [] },
   'nf-core/samtools/faidx': { tool: 'samtools_faidx', unused: ['fai'] },
   'nf-core/samtools/index': { tool: 'samtools_index', unused: [] },
@@ -15,11 +15,16 @@ export const CONVERTED: Record<string, { tool: string; unused: string[] }> = {
   'nf-core/gatk4/haplotypecaller': { tool: 'gatk4_haplotypecaller', unused: [] },
   'nf-core/picard/markduplicates': { tool: 'picard_markduplicates', unused: ['fasta', 'fai'] }, // CRAM input only
   'nf-core/mosdepth': { tool: 'mosdepth', unused: ['fasta'] }, // CRAM input only
+  'nf-core/chopper': { tool: 'chopper', unused: [] },
+  'nf-core/nanoplot': { tool: 'nanoplot', unused: [] },
+  'nf-core/yak/count': { tool: 'yak_count', unused: [] },
+  'biodatum/yak/qv': { tool: 'yak_qv', unused: [] },
+  'biodatum/inspector': { tool: 'inspector', unused: [] },
+  'biodatum/craq': { tool: 'craq', unused: [] },
 }
 
 /** The graph in terms of spec/tools, or why there is none. */
 export function toSpecGraph(graph: Graph): { graph: Graph } | { reason: string } {
-  if (graph.nodes.some((n) => n.type === 'public')) return { reason: 'public data input is not supported yet' }
   const modules = graph.nodes.filter((n) => n.type === 'module')
   const missing = [...new Set(modules.filter((n) => !Object.hasOwn(CONVERTED, n.module)).map((n) => n.module))]
   if (missing.length) return { reason: `not converted yet: ${missing.join(', ')}` }

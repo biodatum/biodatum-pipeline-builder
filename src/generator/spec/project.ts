@@ -2,7 +2,8 @@
 import { generatedBy, type Revision } from '../assemble.ts'
 import { addDisclaimer } from '../disclaimer.ts'
 import { embedGraph } from '../marker.ts'
-import type { Graph } from '../types.ts'
+import type { Graph, TestData } from '../types.ts'
+import { testSet } from './test.ts'
 import { toSpecGraph } from './convert.ts'
 import { nextflow } from './nextflow.ts'
 import { plan, type Tools } from './plan.ts'
@@ -14,10 +15,19 @@ export const MANAGERS: Record<Manager, string> = { nextflow: 'Nextflow', snakema
 export const MAIN_FILE: Record<Manager, string> = { nextflow: 'main.nf', snakemake: 'Snakefile' }
 
 /** Files of the project for an editor graph; throws if the graph cannot be built (see toSpecGraph). */
-export function specProject(manager: Manager, graph: Graph, tools: Tools, revision: Revision): Record<string, string> {
+export interface Resources {
+  tools: Tools
+  testData: TestData
+  /** environment.yml of the downloader (spec/fetch). */
+  fetchEnvironment: string
+}
+
+export function specProject(manager: Manager, graph: Graph, { tools, testData, fetchEnvironment }: Resources, revision: Revision): Record<string, string> {
   const converted = toSpecGraph(graph)
   if ('reason' in converted) throw new Error(converted.reason)
-  const files = (manager === 'nextflow' ? nextflow : snakemake)(plan(converted.graph, tools))
+  const planned = plan(converted.graph, tools)
+  const test = testSet(planned, testData)
+  const files = manager === 'nextflow' ? nextflow(planned, test) : snakemake(planned, test, fetchEnvironment)
   files['README.md'] += generatedBy(revision)
   const marked = addDisclaimer(files)
   // the editor's own graph, so that the pipeline can be opened again

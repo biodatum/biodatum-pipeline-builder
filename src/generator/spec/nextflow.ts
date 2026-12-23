@@ -1,5 +1,7 @@
 // Nextflow emitter: one module per tool, main.nf only includes and connects them.
+import type { TestSet } from './test.ts'
 import { headers, readme, type Plan, type Source, type Step, type Tool } from './plan.ts'
+import { testRows } from './test.ts'
 
 const quote = (s: string) => `'${s.replace(/[\\']/g, '\\$&')}'`
 const variable = (id: string) => `IN_${id.toUpperCase()}`
@@ -13,12 +15,18 @@ function either(a: string, b: string): string {
   return `${a.slice(0, at)}{${a[at]},${b[at]}}${a.slice(at + 1)}`
 }
 
-function moduleNf(tool: Tool, paired: boolean): string {
+/** Output file names of a tool for the read layouts its steps have. */
+const layouts = (o: Tool['spec']['outputs'][number], paired: boolean[]) =>
+  o.path ? [[o.path]] : paired.map((p) => (p ? o.paired! : o.single!))
+
+function moduleNf(tool: Tool, paired: boolean[]): string {
   const { spec } = tool
   const inputs = spec.inputs.map((i) =>
     `path(${i.id}, stageAs: 'in/${i.id}/${i.files === 'reads' || i.files === 'many' ? '?/' : ''}*')`)
   const outputs = spec.outputs.map((o) => {
-    const names = o.path ? [o.path] : paired ? o.paired! : o.single!
+    const found = layouts(o, paired)
+    // used with paired and single reads in one pipeline: any of the names
+    const names = found.length > 1 ? [`{prefix}{_1,_2,}${o.single![0].slice('{prefix}'.length)}`] : found[0]
     const pattern = names.length === 2 ? either(names[0], names[1]) : names[0]
     return `    tuple val(meta), path(${name(pattern)}), emit: ${o.id}`
   })
@@ -32,7 +40,7 @@ function moduleNf(tool: Tool, paired: boolean): string {
   })
   const lists = spec.inputs.filter((i) => i.files === 'reads').map((i) => `    def ${i.id}_files = [ ${i.id} ].flatten()\n`)
   const stub = spec.outputs.flatMap((o) => {
-    const names = o.path ? [o.path] : paired ? o.paired! : o.single!
+    const names = layouts(o, paired)[0]
     return names.map((n) => `    ${o.directory ? 'mkdir' : 'touch'} "${n.replace('{prefix}', '${prefix}')}"`)
   })
   return `process ${processName(tool)} {
@@ -43,7 +51,7 @@ function moduleNf(tool: Tool, paired: boolean): string {
     conda "\${moduleDir}/environment.yml"
 
     input:
-    tuple val(meta), ${inputs.join(', ')}
+    ${inputs.length ? `tuple val(meta), ${inputs.join(', ')}` : 'val(meta)'}
 
     output:
 ${[...outputs, ...extras, ...versions].join('\n')}
@@ -53,8 +61,7 @@ ${[...outputs, ...extras, ...versions].join('\n')}
     def prefix = task.ext.prefix ?: meta.id
 ${lists.join('')}    """
     SAMPLE='\${meta.id}' PREFIX="\${prefix}" THREADS=\${task.cpus} MEMORY_MB=\${task.memory.toMega()} ARGS='\${args}' \\\\
-    ${env.join(' \\\\\n    ')} \\\\
-    ${spec.id}.sh
+    ${[...env, `${spec.id}.sh`].join(' \\\\\n    ')}
     """
 
     stub:
@@ -86,6 +93,10 @@ const alias = (step: Step, plan: Plan) =>
   plan.steps.filter((s) => s.tool === step.tool).length > 1 ? `${processName(step.tool)}_${step.id.toUpperCase()}` : processName(step.tool)
 
 function call(step: Step, plan: Plan): string {
+  if (!step.inputs.length) {
+    const meta = step.perSample ? `channel.of([ id: '${plan.fixedSamples[0]}' ])` : `channel.value([ id: '${step.id}' ])`
+    return `// ${step.id}: ${step.tool.spec.id}\n${alias(step, plan)}(${meta})`
+  }
   const perSample: { id: string; source: Source }[] = []
   const once: { id: string; expr: string; list?: boolean }[] = []
   const before: string[] = []
@@ -117,9 +128,16 @@ function call(step: Step, plan: Plan): string {
   return [`// ${step.id}: ${step.tool.spec.id}`, ...before, `in_${step.id} = ${expr}`, `${alias(step, plan)}(in_${step.id})`].join('\n')
 }
 
-export function nextflow(plan: Plan): Record<string, string> {
-  const setup: string[] = plan.references.map((r) =>
-    `if( !params.${r.param} ) { error "Please provide --${r.param}" }\nch_${r.param} = channel.value(file(params.${r.param}, checkIfExists: true))`)
+/** The arguments of a step; values the user can change at start are filled in then. */
+const argsOf = (step: Step) => (/\{(region|chromosome|keep_fraction)\}/.test(step.args)
+  ? `{ "${step.args.replace('{chromosome}', "${params.region.tokenize(':')[0]}").replace('{region}', '${params.region}').replace('{keep_fraction}', '${params.keep_fraction}')}" }`
+  : quote(step.args))
+
+export function nextflow(plan: Plan, test?: TestSet): Record<string, string> {
+  const setup: string[] = plan.params.map((p) =>
+    `if( !(params.${p.name}.toString() ==~ /${p.pattern.replaceAll('/', '\\/')}/) ) { error "Invalid --${p.name}: '\${params.${p.name}}'" }`)
+  setup.push(...plan.references.map((r) =>
+    `if( !params.${r.param} ) { error "Please provide --${r.param}" }\nch_${r.param} = channel.value(file(params.${r.param}, checkIfExists: true))`))
   if (plan.columns.length) {
     setup.push(`if( !params.input ) { error "Please provide --input <samplesheet.csv>" }
 def seen = [] as Set
@@ -128,14 +146,17 @@ ch_samples = channel.fromPath(params.input, checkIfExists: true)
     .map { row ->
         if( !(row.sample ==~ /[A-Za-z0-9._-]+/) ) { error "Samplesheet: invalid or missing sample name: '\${row.sample}'" }
         if( !seen.add(row.sample) ) { error "Samplesheet: sample '\${row.sample}' appears twice" }
-${headers(plan).map((h) => `        if( !row.${h} ) { error "Samplesheet: \${row.sample} has no ${h}" }`).join('\n')}
+${plan.columns.length > 1
+  ? `        if( !(${headers(plan).map((h) => `row.${h}`).join(' || ')}) ) { error "Samplesheet: \${row.sample} has no files" }${plan.columns.includes('reads') && plan.paired ? `\n        if( !row.fastq_1 != !row.fastq_2 ) { error "Samplesheet: \${row.sample} needs both fastq_1 and fastq_2" }` : ''}`
+  : headers(plan).map((h) => `        if( !row.${h} ) { error "Samplesheet: \${row.sample} has no ${h}" }`).join('\n')}
 ${plan.columns.includes('reads') && !plan.paired ? `        if( row.fastq_2 ) { error "Samplesheet: \${row.sample} has fastq_2, but this pipeline is single-end" }\n` : ''}        [ [ id: row.sample ], row ]
     }`)
     for (const column of plan.columns) {
       const files = column === 'reads'
         ? `[ file(row.fastq_1, checkIfExists: true)${plan.paired ? ', file(row.fastq_2, checkIfExists: true)' : ''} ]`
         : `file(row.${column}, checkIfExists: true)`
-      setup.push(`ch_${column} = ch_samples.map { meta, row -> [ meta, ${files} ] }`)
+      const only = plan.columns.length > 1 ? `\n    .filter { _meta, row -> row.${column === 'reads' ? 'fastq_1' : column} }\n    ` : ''
+      setup.push(`ch_${column} = ch_samples${only}.map { meta, row -> [ meta, ${files} ] }`)
     }
   }
   const versions = `// tool versions
@@ -160,7 +181,7 @@ channel.topic('versions')
 nextflow.enable.moduleBinaries = true
 
 params {
-${indent([...(plan.columns.length ? ['input      = null'] : []), ...plan.references.map((r) => `${r.param.padEnd(10)} = null`), "outdir     = 'results'", 'max_cpus   = 8', "max_memory = '30.GB'"].join('\n'), 4)}
+${indent([...(plan.columns.length ? ['input      = null'] : []), ...plan.references.map((r) => `${r.param.padEnd(10)} = null`), "outdir     = 'results'", ...plan.params.map((p) => `${p.name.padEnd(10)} = '${p.value}'`), 'max_cpus   = 8', "max_memory = '30.GB'"].join('\n'), 4)}
 }
 
 process {
@@ -171,7 +192,13 @@ process {
 includeConfig 'conf/modules.config'
 
 profiles {
-    conda {
+${test ? `    // small public data: checks that the pipeline runs on this machine, not that its results are right
+    test {
+${test.columns.length ? '        params.input      = "\${projectDir}/assets/test_samplesheet.csv"\n' : ''}${plan.references.map((r) => `        params.${r.param.padEnd(10)} = '${test.references[r.param]}'\n`).join('')}        params.max_cpus   = 4
+        params.max_memory = '15.GB'
+        process.resourceLimits = [ cpus: 4, memory: '15.GB' ]
+    }
+` : ''}    conda {
         conda.enabled  = true
         conda.channels = [ 'conda-forge', 'bioconda' ]
     }
@@ -185,26 +212,28 @@ profiles {
   const modulesConfig = `process {
 ${plan.steps.map((step) => [
     `    withName: '${alias(step, plan)}' {`,
-    ...(step.args ? [`        ext.args = ${quote(step.args)}`] : []),
+    ...(step.args ? [`        ext.args = ${argsOf(step)}`] : []),
     ...(step.suffix ? [`        ext.prefix = { "\${meta.id}${step.suffix}" }`] : []),
-    `        publishDir = [ path: { "\${params.outdir}/${step.id}" }, mode: 'copy' ]`,
+    `        publishDir = [ path: { "\${params.outdir}/${step.folder}" }, mode: 'copy' ]`,
     '    }',
   ].join('\n')).join('\n')}
 }
 `
-  const run = `nextflow run main.nf -profile conda ${[...(plan.columns.length ? ['--input samplesheet.csv'] : []), ...plan.references.map((r) => `--${r.param} <path>`)].join(' ')}`
+  const run = ['nextflow run main.nf -profile conda', ...(plan.columns.length ? ['--input samplesheet.csv'] : []), ...plan.references.map((r) => `--${r.param} <path>`)].join(' ')
+  const testing = test ? `\n## Test on your machine\n\`\`\`\nexport MAMBA_ALWAYS_YES=true\nnextflow run main.nf -profile test,mamba\n\`\`\`\n(or \`-profile test,conda\`). Data: ${test.label}; Nextflow downloads it. A successful test means every task completed on this machine; it does not check the results.\n` : ''
   const files: Record<string, string> = {
     'main.nf': `#!/usr/bin/env nextflow\n// ${plan.name} -- generated by the Biodatum pipeline builder\n\n${includes.join('\n')}\n\nworkflow {\n${indent(body, 4)}\n}\n`,
     'nextflow.config': config,
     'conf/modules.config': modulesConfig,
-    'README.md': readme(plan, 'Nextflow', run, 'With `-profile mamba` (faster), first run `export MAMBA_ALWAYS_YES=true`; otherwise mamba waits for a confirmation that cannot be given and the run hangs.\n'),
+    'README.md': readme(plan, 'Nextflow', run, 'With `-profile mamba` (faster), first run `export MAMBA_ALWAYS_YES=true`; otherwise mamba waits for a confirmation that cannot be given and the run hangs.\nSet `--max_cpus` and `--max_memory` to what your machine has.\n' + (plan.steps.some((s) => s.tool.spec.id === 'yak_count') ? '`yak count` allocates its k-mer filter in full (about 16 GB with `-b 37`), whatever the data size.\n' : '') + testing),
   }
   for (const tool of new Set(plan.steps.map((s) => s.tool))) {
     const dir = `modules/${tool.spec.id}`
-    files[`${dir}/main.nf`] = moduleNf(tool, plan.paired)
+    files[`${dir}/main.nf`] = moduleNf(tool, [...new Set(plan.steps.filter((s) => s.tool === tool).map((s) => s.paired))])
     files[`${dir}/meta.yml`] = metaYml(tool)
     files[`${dir}/environment.yml`] = tool.environment
     files[`${dir}/resources/usr/bin/${tool.spec.id}.sh`] = tool.script
   }
+  if (test?.columns.length) files['assets/test_samplesheet.csv'] = testRows(test)
   return files
 }

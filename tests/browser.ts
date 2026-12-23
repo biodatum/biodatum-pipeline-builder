@@ -2,9 +2,8 @@
 // Needs `npm run build`. CHROME: path of a Chromium executable (default: Playwright's cache).
 // SHOTS: directory for screenshots (default: build/shots).
 import { stripMarker } from '../src/generator/marker.ts'
-import { toSpecGraph } from '../src/generator/spec/convert.ts'
 import { specProject } from '../src/generator/spec/project.ts'
-import { loadTools } from '../src/load-tools.ts'
+import { loadResources } from '../src/load-tools.ts'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -13,11 +12,9 @@ import { join } from 'node:path'
 import * as model from '../src/editor/model.ts'
 import { chromium, type Page } from 'playwright-core'
 import { strFromU8, unzipSync } from 'fflate'
-import { assemble } from '../src/generator/assemble.ts'
-import { generate } from '../src/generator/generate.ts'
-import { loadCatalogue, loadModuleFiles, loadSources, root, loadTestData } from '../src/load.ts'
+import { loadCatalogue, root } from '../src/load.ts'
 import { revision } from '../src/revision.ts'
-import { fingerprint } from '../src/generator/fingerprint.ts'
+import { projectFingerprint } from '../src/generator/fingerprint.ts'
 import type { Graph } from '../src/generator/types.ts'
 
 function findChrome(): string {
@@ -87,7 +84,7 @@ try {
   const [file] = await Promise.all([page.waitForEvent('download'), download.click()])
   const zip = unzipSync(readFileSync(await file.path()))
   const downloaded = Object.fromEntries(Object.entries(zip).map(([p, data]) => [p.replace(`${template.name}/`, ''), strFromU8(data)]))
-  const expected = specProject('nextflow', template, loadTools(), revision())
+  const expected = specProject('nextflow', template, loadResources(), revision())
   assert.deepEqual(Object.keys(downloaded).sort(), Object.keys(expected).sort())
   for (const path of Object.keys(expected)) assert.equal(downloaded[path], expected[path], path)
   console.log(`PASS built by clicking: ${Object.keys(expected).length} files identical to the command line`)
@@ -226,10 +223,9 @@ try {
   for (const name of ['short_reads', 'read_qc', 'assembly_qc']) {
     await page.getByLabel('Start from a workflow').selectOption(name)
     const recorded = JSON.parse(readFileSync(join(root, 'catalogue', 'tested.json'), 'utf8'))
-    const print = fingerprint(JSON.parse(readFileSync(join(root, 'templates', `${name}.json`), 'utf8')), loadCatalogue(), loadSources(), loadTestData())
-    // pipelines of converted tools come from the new generators, which record no test runs yet
-    const converted = 'graph' in toSpecGraph(JSON.parse(readFileSync(join(root, 'templates', `${name}.json`), 'utf8')))
-    await page.locator('.pill').getByText(!converted && print in recorded ? '✓ Tested' : 'Not tested', { exact: true }).waitFor()
+    const graph: Graph = JSON.parse(readFileSync(join(root, 'templates', `${name}.json`), 'utf8'))
+    const print = projectFingerprint(specProject('nextflow', { ...graph, name: 'pipeline', description: '' }, loadResources(), revision()))
+    await page.locator('.pill').getByText(print in recorded ? '✓ Tested' : 'Not tested', { exact: true }).waitFor()
     await page.waitForTimeout(500)
     assert.ok(await download.isEnabled(), name)
     await page.screenshot({ path: join(shots, `3-${name}.png`) })
@@ -322,7 +318,10 @@ try {
     const p = await open(1700, 1000)
     const manager = p.getByLabel('Workflow manager')
     await p.getByLabel('Start from a workflow').selectOption('read_qc')
-    assert.equal(await manager.locator('option[value=snakemake]').isDisabled(), true, 'unconverted tools: Nextflow only')
+    assert.equal(await manager.locator('option[value=snakemake]').isDisabled(), false, 'long reads too')
+    assert.equal(await p.getByLabel('Read type').isDisabled(), false)
+    await p.getByLabel('Start from a workflow').selectOption('public_variants')
+    assert.equal(await p.getByLabel('Read type').isDisabled(), true, 'public reads are pairs')
     await p.getByLabel('Start from a workflow').selectOption('trim_align')
     await manager.selectOption('snakemake')
     await p.locator('.code-bar').click() // anywhere on the collapsed bar
@@ -440,10 +439,10 @@ try {
   await pub.screenshot({ path: join(shots, '8-public.png') })
   const [saved] = await Promise.all([pub.waitForEvent('download'), pub.getByRole('button', { name: 'Download Project' }).click()])
   const got = unzipSync(readFileSync(await saved.path()))
-  const wanted = generate(publicGraph, loadCatalogue(), loadSources(), loadTestData())
-  for (const [path, content] of Object.entries(assemble(wanted, loadModuleFiles(wanted.modules), revision()))) {
-    if (path === 'pipeline.graph.json') continue // node order follows the clicks
-    assert.equal(strFromU8(got[`${publicGraph.name}/${path}`] ?? got[path]), content, path)
+  for (const [path, content] of Object.entries(specProject('nextflow', publicGraph, loadResources(), revision()))) {
+    // node order follows the clicks, and the last line of main.nf holds the graph
+    if (path === 'pipeline.graph.json') continue
+    assert.equal(stripMarker(strFromU8(got[`${publicGraph.name}/${path}`] ?? got[path])), stripMarker(content), path)
   }
   assert.deepEqual(errors, [])
   console.log('PASS public data: built by clicking, bad region refused, download equals the generator output')

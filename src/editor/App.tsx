@@ -4,7 +4,7 @@ import {
   type Connection, type Edge, type NodeChange,
 } from '@xyflow/react'
 import { script } from '../generator/commands.ts'
-import { fingerprint } from '../generator/fingerprint.ts'
+import { projectFingerprint } from '../generator/fingerprint.ts'
 import { extraArgs } from '../generator/options.ts'
 import type { Graph } from '../generator/types.ts'
 import { generate } from '../generator/generate.ts'
@@ -18,7 +18,7 @@ import { toSpecGraph } from '../generator/spec/convert.ts'
 import { MAIN_FILE, MANAGERS, specProject, type Manager } from '../generator/spec/project.ts'
 import { testedVersions } from '../generator/versions.ts'
 import { CodeView } from './CodeView.tsx'
-import { catalogue, learn, sources, templates, testData, tested, tools } from './data.ts'
+import { catalogue, learn, sources, templates, testData, tested, resources } from './data.ts'
 import { downloadProject, save } from './download.ts'
 import { Finder } from './Finder.tsx'
 import { FloatingMenu } from './FloatingMenu.tsx'
@@ -113,7 +113,7 @@ function Editor() {
     if ('reason' in converted) return converted
     try {
       const revision = __REVISION__
-      return { files: { nextflow: specProject('nextflow', graph, tools, revision), snakemake: specProject('snakemake', graph, tools, revision) } }
+      return { files: { nextflow: specProject('nextflow', graph, resources, revision), snakemake: specProject('snakemake', graph, resources, revision) } }
     } catch (error) {
       return { reason: (error as Error).message }
     }
@@ -123,8 +123,13 @@ function Editor() {
     if (!preview || errors.length) return ''
     return 'files' in spec ? stripMarker(spec.files[manager][MAIN_FILE[manager]]) : addHeader('main.nf', generate(graph, catalogue, sources, testData).files['main.nf'])
   }, [graph, errors, preview, spec, manager])
-  const record = useMemo(() => (errors.length || 'files' in spec ? undefined : tested[fingerprint(graph, catalogue, sources, testData)]), [graph, errors, spec])
-  const testedNote = record && `This exact code ran to completion (${record.tasks} tasks, ${record.date}, Nextflow ${record.nextflow}, ${record.installer}, -profile ${record.profile}) on small public data. The results were not checked for correctness.`
+  const record = useMemo(() => {
+    if (errors.length) return undefined
+    if (!('files' in spec)) return undefined
+    // neither the name nor the description changes what runs
+    return tested[projectFingerprint(specProject(manager, { ...graph, name: 'pipeline', description: '' }, resources, __REVISION__))]
+  }, [graph, errors, spec, manager])
+  const testedNote = record && `This exact code ran to completion (${record.tasks} tasks, ${record.date}, ${MANAGERS[record.manager]} ${record.version}, ${record.installer}, ${record.profile}) on small public data. The results were not checked for correctness.`
 
   useEffect(() => setNodes((previous) => toView(graph, errors, selected, previous)), [graph, errors, selected])
   useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify(graph)) } catch { /* not saved */ } }, [graph])
@@ -204,7 +209,7 @@ function Editor() {
 
   /** The workflow file this version of the builder writes for a graph. */
   const generated = (opened: Graph, by: Manager) => stripMarker('graph' in toSpecGraph(opened)
-    ? specProject(by, opened, tools, __REVISION__)[MAIN_FILE[by]]
+    ? specProject(by, opened, resources, __REVISION__)[MAIN_FILE[by]]
     : addHeader('main.nf', generate(opened, catalogue, sources, testData).files['main.nf']))
 
   const openFile = async (input: HTMLInputElement) => {
@@ -310,15 +315,13 @@ function Editor() {
           <select aria-label="Workflow manager" value={manager} onChange={(e) => setChosen(e.target.value as Manager)}
             title={'reason' in spec && spec.reason ? `Snakemake is not available: ${spec.reason}` : 'Workflow manager of the downloaded project'}>
             <option value="nextflow">{MANAGERS.nextflow}</option>
-            <option value="snakemake" disabled={!('files' in spec)}>{MANAGERS.snakemake}</option>
+            <option value="snakemake" disabled={!!('reason' in spec && spec.reason)}>{MANAGERS.snakemake}</option>
           </select>
-          <select aria-label="Read type" value={'files' in spec ? (graph.readLayout ?? 'paired') : 'samplesheet'} disabled={!('files' in spec)}
-            title={'files' in spec ? 'Layout of the reads of every sample. Long reads are not supported by these tools yet.' : 'For this pipeline the samplesheet decides, sample by sample'}
+          <select aria-label="Read type" value={graph.nodes.some((n) => n.type === 'public') ? 'paired' : (graph.readLayout ?? 'paired')} disabled={graph.nodes.some((n) => n.type === 'public')}
+            title={'files' in spec ? 'Layout of the short reads of every sample. Long reads are chosen by connecting the long-read column.' : 'Complete the pipeline to choose'}
             onChange={(e) => setGraph((g) => ({ ...g, readLayout: e.target.value as 'single' | 'paired' }))}>
-            {!('files' in spec) && <option value="samplesheet">Reads: per samplesheet</option>}
             <option value="paired">Paired-end reads</option>
             <option value="single">Single-end reads</option>
-            <option value="long" disabled>Long reads (not yet)</option>
           </select>
           <span className="divider" />
           <button type="button" className="icon" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)"><UndoIcon /></button>
@@ -387,7 +390,7 @@ function Editor() {
             <>
               <p className="ready">All connections are complete.</p>
               <p className="muted">{testedNote ?? 'Not tested: this exact combination of steps and settings has not been run.'}</p>
-              <p className="muted">{'files' in spec ? 'Available for Nextflow and Snakemake (new generators, in development).' : `Snakemake is not available: ${spec.reason}.`}</p>
+              <p className="muted">{'files' in spec ? 'Available for Nextflow and Snakemake.' : `Snakemake is not available: ${spec.reason}.`}</p>
             </>
           )}
           <p className="muted">Matching data types does not make a pipeline scientifically sound: check the steps and settings. Your pipeline stays in this browser; nothing is uploaded.</p>
@@ -398,11 +401,11 @@ function Editor() {
             <thead><tr><th>Workflow manager</th><th>Built with</th><th>Date</th></tr></thead>
             <tbody>
               {testedVersions.map((v) => (
-                <tr key={`${v.generator} ${v.manager} ${v.installer}`} title={v.covered}><td>{v.manager} {v.version}{v.generator === 'command line' && ' *'}</td><td>{v.installer}</td><td>{v.date}</td></tr>
+                <tr key={`${v.manager} ${v.installer}`} title={v.covered}><td>{v.manager} {v.version}</td><td>{v.installer}</td><td>{v.date}</td></tr>
               ))}
             </tbody>
           </table>
-          <p className="muted">Test runs on small public data. Other versions may work but have not been tried. * Run with the new generators, which build pipelines of the converted short-read tools only; the run was started from the command line. Snakemake needs conda 24.7.1 or later.</p>
+          <p className="muted">Test runs on small public data. Other versions may work but have not been tried. Snakemake needs conda 24.7.1 or later.</p>
         </section>
         <footer className="legal muted">
           <p><strong>In active development:</strong> tools, settings and generated code can change at any time. Check every pipeline before you rely on it.</p>
@@ -411,7 +414,7 @@ function Editor() {
             {__REVISION__.hash && <> · <a href={`${REPO}/commit/${__REVISION__.hash}`} target="_blank" rel="noopener noreferrer">{__REVISION__.hash}</a></>}
             {__REVISION__.modified && ' with uncommitted changes'}
           </p>
-          <p>Modules come from nf-core/modules and Biodatum Bricks (MIT). Not affiliated with or endorsed by nf-core.</p>
+          <p>Some tool commands follow nf-core/modules and Biodatum Bricks (MIT). Not affiliated with or endorsed by nf-core.</p>
           <p>
             {LINKS.map(([label, url]) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{label}</a>)}
           </p>

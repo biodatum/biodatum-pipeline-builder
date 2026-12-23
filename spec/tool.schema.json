@@ -15,7 +15,7 @@
       "properties": { "threads": { "type": "integer", "minimum": 1 }, "memory_gb": { "type": "number", "exclusiveMinimum": 0 } }
     },
     "inputs": {
-      "type": "array", "minItems": 1,
+      "type": "array",
       "items": {
         "type": "object", "additionalProperties": false, "required": ["id", "accepts", "files"],
         "properties": {
