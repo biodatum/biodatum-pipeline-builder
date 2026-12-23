@@ -6,6 +6,7 @@ Newest first within each section. A decision is changed by adding a new dated en
 
 | Date | Decision | Reason | Consequence |
 |---|---|---|---|
+| 2026-12-23 | "Open" takes a project `.zip` or a `.graph.json`, not a single `main.nf` or `Snakefile`. | A single script cannot be checked against its project, and offering it suggests that any pipeline can be opened. | Importing pipelines made elsewhere is not offered. |
 | 2026-12-23 | "Export CLI" and the command in the side panel come from each tool's `run.sh`. | A hand-written second copy of the commands could differ from what the pipelines run. | The exported script holds every step's script, so it is longer; `src/generator/commands.ts` has no per-tool code. |
 | 2026-12-23 | All tools and workflows of the editor are built from `spec/`, for both managers. The old generator stays in the repository until removing it is decided. | Asked for: migrate all tools and workflows. | Projects no longer contain nf-core or nf-modules copies. |
 | 2026-12-23 | Every generated file carries a disclaimer: free of charge, no warranty, biodatum.io not responsible. | Users run the files at their own risk. | Comment header plus `DISCLAIMER.md`; copied third-party modules stay unchanged. |

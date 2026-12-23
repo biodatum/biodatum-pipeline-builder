@@ -34,8 +34,8 @@ For a failure, note the test number, what you did, what you saw, the browser, an
 | A13 | Press the **Share** icon (tooltip "Share this pipeline/workflow"); open the link in another window. | A "Link copied" message; the same pipeline in the new window. |
 | A14 | **Download → Download Project** once for Nextflow and once for Snakemake. Unpack both. | Each has a `README.md` with a run command, a `DISCLAIMER.md` and a disclaimer at the top of the code. |
 | A15 | **Clear**, then **Open** the Snakemake `.zip`. | The pipeline comes back, the manager is set to Snakemake, no warning. |
-| A16 | Change a command in the unpacked `Snakefile` and **Open** that file. | The pipeline opens with a warning that the hand changes were **not** imported. |
-| A17 | **Open** a script that the builder did not write. | A clear refusal; your current pipeline is untouched. |
+| A16 | Change a command in the unpacked `Snakefile`, zip the folder again and **Open** that zip. | The pipeline opens with a warning that the hand changes were **not** imported. |
+| A17 | **Open** a single `main.nf` or `Snakefile` (in the file dialog choose "All files"). | A clear refusal that names what can be opened; your current pipeline is untouched. |
 | A18 | Load the other workflows (**Read QC**, **Assembly QC**, **Public data**) and switch the manager. | Both managers work for each; "✓ Tested" in the header. For public data the read type is fixed to paired. |
 | A19 | Press **Request Workflow**. Do not submit unless you mean to: the issue is public. | GitHub opens a new issue with questions filled in and a warning about private data. |
 | A20 | Read "Tested versions" in the side panel. | You understand which versions were tried, and what was not. |
@@ -119,4 +119,4 @@ versions). *Expected:* it prints the samples it found and writes `results/`. Mis
 - Paired or single-end is one setting for the whole pipeline; samples cannot be mixed.
 - "Trim and align" shows "Not tested".
 - With several threads, filtered long reads can be in a different order from run to run.
-- Open restores the pipeline stored in a generated file, not edits made to the code.
+- Open takes a project `.zip` or `.graph.json`; edits made to the code are not imported.
