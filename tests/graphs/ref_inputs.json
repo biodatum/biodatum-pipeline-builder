@@ -104,10 +104,6 @@
       "to": "align.index"
     },
     {
-      "from": "genome.file",
-      "to": "align.fasta"
-    },
-    {
       "from": "align.bam",
       "to": "markdup.bam"
     },
@@ -160,10 +156,6 @@
       "to": "report.reports"
     },
     {
-      "from": "genome.file",
-      "to": "markdup.fasta"
-    },
-    {
       "from": "markdup.bam",
       "to": "flagstat.bam"
     },
@@ -174,10 +166,6 @@
     {
       "from": "flagstat.flagstat",
       "to": "report.reports"
-    },
-    {
-      "from": "genome_index.file",
-      "to": "markdup.fai"
     }
   ]
 }
