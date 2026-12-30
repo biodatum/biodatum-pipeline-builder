@@ -17,7 +17,7 @@ If there is no `VERSION` file (a copy of the repository folder), skip the compar
 
 First find out which mode you are in, and tell the user.
 - **Build mode:** you can run commands on a Linux computer with git, Node >= 22.18, conda or mamba, and Nextflow or Snakemake, and can
-  clone from GitHub. The goal is a project that **ran** on small test data, not only code that looks right. Follow sections 1 to 7.
+  clone from GitHub. If the user means to contribute, check what section 7 needs now, not at the end. The goal is a project that **ran** on small test data, not only code that looks right. Follow sections 1 to 7.
 - **Design mode:** anything else, for example a chat on the web. You write a graph file; you do not run or generate pipeline code.
   Follow "Design mode" at the end.
 
@@ -79,6 +79,18 @@ It needs a GitHub account, the GitHub command line `gh` signed in (`gh auth stat
 `user.email`; the email becomes public, GitHub's no-reply address also works). If one is missing, say what to set up, or point to
 uploading the folder on GitHub's website. Never sign in or set them yourself.
 
+**Before anything else here, run these checks and show the user the result as a list, with what to do for each that fails:**
+```
+gh --version                                 # missing: https://cli.github.com
+gh auth status                               # not signed in: the user runs `gh auth login` themselves
+git config user.name; git config user.email  # empty: the user sets them; both become public
+gh repo view "$(gh api user -q .login)/biodatum-pipeline-builder" --json isFork    # fails: no fork yet
+```
+Then tell the user, and wait for their agreement: a public copy (fork) of the repository will be created in their GitHub account if they
+have none, the branch is pushed to it, and a public pull request is opened under their name. Do not go on while a check fails.
+Without a GitHub account nothing can be contributed this way: they can send the pipeline with **Request Workflow → via Email** in the
+builder instead.
+
 Ask before each step that publishes something (fork, push, pull request). Run these in the builder folder, one at a time:
 ```
 git fetch origin && git switch -c tool-<id> origin/contrib
@@ -95,7 +107,8 @@ address of the pull request.
 
 ## Design mode (you cannot run commands)
 The result is one file that the user opens at https://builder.biodatum.io. There they can look at it and change it, download it if all
-its tools exist, or press **Request Workflow** to ask for it if some are missing.
+its tools exist, or press **Request Workflow** to ask for it if some are missing
+(via GitHub, public and with an account, or via Email to info@biodatum.io, without one).
 
 1. Ask what is not clear: the question to answer, the input files, single or paired reads, organism and reference.
 2. Read the current tool list (see above; `TOOLS.md` if it cannot be fetched). **It is the only source of tool names, inputs, outputs and settings: never guess one.** List the steps and mark each
@@ -106,8 +119,8 @@ its tools exist, or press **Request Workflow** to ask for it if some are missing
    do. A draft step has no `options`, `args` or `useDefaults`. Do not write scripts for it: none can be tested here, and the maintainer
    writes or reviews them. Reuse the data types of `TOOLS.md` so that it connects.
 5. Give the user the whole graph as a file named `<name>.graph.json` (or one code block to save under that name). Then say:
-   "Open builder.biodatum.io, load the file with the folder button, check the diagram, then Download, or Request Workflow if steps are
-   marked draft. Nothing here has been run."
+   "Open builder.biodatum.io, load the file with the folder button, check the diagram, then Download, or Request Workflow (via GitHub or via Email) if
+   steps are marked draft. Nothing here has been run."
 6. If the builder refuses the file, ask for its message, correct the graph and give the whole file again.
 
 A request is public: keep sample names, patient information and file paths out of the name, the description and the arguments.

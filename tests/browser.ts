@@ -39,7 +39,7 @@ async function open(width: number, height: number, firstVisit = false): Promise<
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('dialog', (d) => d.accept())
-  page.on('request', (r) => { if (!r.url().startsWith(url) && !r.url().startsWith('blob:') && !r.url().startsWith('data:')) errors.push(`external request: ${r.url()}`) })
+  page.on('request', (r) => { if (!r.url().startsWith(url) && !/^(blob|data|mailto):/.test(r.url())) errors.push(`external request: ${r.url()}`) })
   for (let i = 0; ; i++) {
     try { await page.goto(url); break } catch (e) { if (i > 40) throw e; await page.waitForTimeout(250) }
   }
@@ -473,6 +473,7 @@ try {
     await p.locator('.toast').getByText(/open a project \(\.zip\)/).waitFor()
     // with a pipeline on the canvas, the request shows its text first
     await p.getByRole('button', { name: 'Request Workflow' }).click()
+    await p.getByRole('button', { name: 'via GitHub' }).click()
     const go = p.getByRole('link', { name: 'Open on GitHub' })
     const request = new URL((await go.getAttribute('href'))!)
     assert.equal(request.pathname, '/biodatum/biodatum-pipeline-builder/issues/new')
@@ -480,11 +481,18 @@ try {
     assert.match(request.searchParams.get('body')!, /align: bwa_mem[\s\S]*\[Open it in the builder\]\(https:\/\/builder\.biodatum\.io\/#p=/)
     await p.screenshot({ path: join(shots, '19-request.png') })
     await p.getByRole('button', { name: 'Close' }).click()
+    // by email: the message names the address and holds the link; headless Chromium has no email program
+    await p.getByRole('button', { name: 'Request Workflow' }).click()
+    await p.getByRole('button', { name: 'via Email' }).click()
+    await p.locator('.toast').getByText(/write to info@biodatum\.io/).waitFor()
     const blank = await open(1700, 1000)
+    await blank.context().route('https://github.com/**', (route) => route.abort())
     await blank.evaluate(() => localStorage.removeItem('biodatum-pipeline-builder.graph'))
     await blank.reload()
-    const empty = await blank.getByRole('link', { name: 'Request Workflow' }).getAttribute('href')
-    assert.match(empty!, /issues\/new\?title=Pipeline\+request/)
+    await blank.getByRole('button', { name: 'Request Workflow' }).click()
+    const [issue] = await Promise.all([blank.context().waitForEvent('request', (r) => r.url().startsWith('https://github.com/')),
+      blank.getByRole('button', { name: 'via GitHub' }).click()])
+    assert.match(issue.url(), /issues\/new\?title=Pipeline\+request/)
     await blank.close()
     console.log('PASS open a project, request link')
   }
@@ -507,7 +515,7 @@ try {
     }))
     const rows = async (selector: string) => new Set((await tops(selector)).map((r) => r.middle)).size
     assert.equal(await rows('.bar > .load, .bar .download > button'), 1, `${width}: workflow and Download share a row`)
-    assert.equal(await rows('.bar > .how, .bar > .request'), 1, `${width}: How to run and Request Workflow share a row`)
+    assert.equal(await rows('.bar > .how, .bar .requesting > button'), 1, `${width}: How to run and Request Workflow share a row`)
     assert.equal(await rows('.floating select'), 1, `${width}: the two settings share a row`)
     assert.equal(await rows('.floating button'), 1, `${width}: the tools share a row`)
     for (const r of await tops('.bar > *, .floating > select, .floating > button')) assert.ok(r.left >= 0 && r.right <= width, `${width}: inside the screen`)

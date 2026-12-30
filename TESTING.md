@@ -39,7 +39,7 @@ For a failure, note the test number, what you did, what you saw, the browser, an
 | A16 | Change a command in the unpacked `Snakefile`, zip the folder again and **Open** that zip. | The pipeline opens with a warning that the hand changes were **not** imported. |
 | A17 | **Open** a single `main.nf` or `Snakefile` (in the file dialog choose "All files"). | A clear refusal that names what can be opened; your current pipeline is untouched. |
 | A18 | Load the other workflows (**Read QC**, **Assembly QC**, **Public data**) and switch the manager. | Both managers work for each; "✓ Tested" in the header. For public data the read type is fixed to paired. |
-| A19 | Press **Request Workflow**. Do not submit unless you mean to: the issue is public. | GitHub opens a new issue with questions filled in and a warning about private data. |
+| A19 | Press **Request Workflow**, then **via GitHub**; again, then **via Email**. Do not submit or send unless you mean to: the issue is public. | GitHub opens a new issue with a warning about private data; your email program opens a message to info@biodatum.io. With a pipeline on the canvas, both hold it. |
 | A20 | Read "Tested versions" in the side panel. | You understand which versions were tried, and what was not. |
 | A21 | Narrow the window to about phone width. | Still readable and usable. |
 

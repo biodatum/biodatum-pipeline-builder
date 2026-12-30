@@ -72,3 +72,30 @@ export function pipelineRequest(graph: Graph, catalogue: Catalogue): Request {
   const attach = withPipeline('### Pipeline\nToo large for this link: save it in the builder and drag the .graph.json file into this text.\n')
   return { url: address(attach), body: attach, linked: false }
 }
+
+export const EMAIL = 'info@biodatum.io'
+/** Many email programs cut off or refuse longer links. */
+const LONGEST_MAIL = 1900
+
+export interface Mail {
+  url: string
+  body: string
+  /** True if the saved pipeline file has to be attached, because it did not fit. */
+  attach: boolean
+}
+
+/** The same request as an email: private, plain text, and short enough for an email program. */
+export function emailRequest(graph: Graph, catalogue: Catalogue): Mail {
+  const empty = !graph.nodes.length
+  const subject = empty ? 'Pipeline request' : `Pipeline request: ${graph.name}`
+  const address = (body: string) => `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replaceAll('\n', '\r\n'))}`
+  const start = 'Please do not include sample names, patient information, file paths or other private data.\n\n' +
+    'What should the pipeline do?\n\n\nInput data:\n\n\nExpected results:\n\n\nWorkflow manager (Nextflow, Snakemake or either):\n\n'
+  const mail = (rest: string, attach = false): Mail => ({ url: address(start + rest), body: start + rest, attach })
+  if (empty) return mail('Steps and tools:\n')
+  const link = `Open it in the builder:\n${shareLink({ ...graph, layout: undefined }, `${SITE}/`)}\n`
+  // the link holds the whole pipeline, so the description in words is the first thing to leave out
+  for (const rest of [`Pipeline:\n${summary(graph, catalogue).join('\n')}\n\n${link}`, link])
+    if (address(start + rest).length <= LONGEST_MAIL) return mail(rest)
+  return mail('This pipeline is too large for the link: please save it in the builder (disk button) and attach the .graph.json file.\n', true)
+}
