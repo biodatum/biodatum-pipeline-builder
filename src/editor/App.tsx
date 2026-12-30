@@ -12,7 +12,8 @@ import { validate } from '../generator/validate.ts'
 import { addHeader } from '../generator/disclaimer.ts'
 import { stripMarker } from '../generator/marker.ts'
 import { readPipeline } from './importFile.ts'
-import { requestUrl } from './request.ts'
+import { pipelineRequest } from './request.ts'
+import { RequestDialog } from './RequestDialog.tsx'
 import { GetSkill } from './GetSkill.tsx'
 import { withDrafts } from '../generator/catalogue.ts'
 import { toSpecGraph } from '../generator/spec/convert.ts'
@@ -116,6 +117,7 @@ function Editor() {
   const [loading, setLoading] = useState(false)
   const [help, setHelp] = useState(false)
   const [skill, setSkill] = useState(false)
+  const [asking, setAsking] = useState(false)
   const canvas = useRef<HTMLElement>(null)
   const flow = useReactFlow()
   const file = useRef<HTMLInputElement>(null)
@@ -320,8 +322,9 @@ function Editor() {
         <button type="button" className="load" onClick={() => setLoading(true)} title="Search the workflows and load one">
           Start from a workflow… <kbd>{LOAD_SHORTCUT}</kbd>
         </button>
-        <a className="button request" href={requestUrl()} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request Workflow</a>
-        <button type="button" className="skill" onClick={() => setSkill(true)} title="Let an AI agent build pipelines with this builder">Get Skill</button>
+        {graph.nodes.length
+          ? <button type="button" className="request" onClick={() => setAsking(true)} title="Ask for the pipeline on the canvas: you see the text before GitHub opens">Request Workflow</button>
+          : <a className="button request" href={pipelineRequest(graph, catalogue).url} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request Workflow</a>}
         <button type="button" className="how" onClick={() => setHelp(true)} title="What you need and what to type, before and after downloading">How to run</button>
         <DownloadMenu
           disabled={errors.length > 0 || !!blocked}
@@ -335,9 +338,11 @@ function Editor() {
 
       {help && <Help manager={manager} name={graph.name} readme={readmeNow()} issues={`${REPO}/issues/new`} onClose={() => setHelp(false)} />}
 
+      {asking && <RequestDialog graph={graph} onClose={() => setAsking(false)} />}
+
       {skill && <GetSkill onClose={() => setSkill(false)} />}
 
-      <Palette present={present} onAdd={add} />
+      <Palette present={present} onAdd={add} onGetSkill={() => setSkill(true)} />
       {loading && (
         <Loader
           workflows={WORKFLOWS}
@@ -436,7 +441,7 @@ function Editor() {
               <p className="muted">{'files' in spec ? 'Available for Nextflow and Snakemake.' : `No download: ${spec.reason}.`}</p>
             </>
           )}
-          <p className="muted">Matching data types does not make a pipeline scientifically sound: check the steps and settings. Your pipeline stays in this browser; nothing is uploaded.</p>
+          <p className="muted">Matching data types does not make a pipeline scientifically sound: check the steps and settings. Your pipeline stays in this browser; nothing is uploaded unless you share or request it.</p>
         </section>
         <section className="versions">
           <h2>Tested versions</h2>

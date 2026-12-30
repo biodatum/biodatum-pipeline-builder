@@ -9,3 +9,4 @@ export function generatedBy({ hash, date, modified }: Revision): string {
   if (!hash) return '\n## Builder revision\nUnknown (built outside a git checkout).\n'
   return `\n## Builder revision\n${date}, commit [\`${hash}\`](${REPO}/commit/${hash})${modified ? ', with uncommitted changes' : ''}.\n`
 }
+export const SITE = 'https://builder.biodatum.io'

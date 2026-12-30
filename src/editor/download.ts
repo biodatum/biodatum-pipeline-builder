@@ -1,10 +1,12 @@
 import { strToU8, zipSync } from 'fflate'
 import type { Graph } from '../generator/types.ts'
-import { DISCLAIMER } from '../generator/disclaimer.ts'
+import { skillFiles } from '../generator/skill.ts'
 import skill from '../../skills/biodatum-pipeline/SKILL.md?raw'
+import graphSchema from '../../schema/graph.schema.json?raw'
+import example from '../../templates/read_qc.json?raw'
 import type { Revision } from '../generator/about.ts'
 import { specProject, type Manager } from '../generator/spec/project.ts'
-import { resources } from './data.ts'
+import { resources, tools } from './data.ts'
 
 declare const __REVISION__: Revision
 
@@ -31,7 +33,7 @@ export function downloadProject(graph: Graph, manager: Manager) {
 
 /** The agent skill as a folder to unpack into the agent's skills folder. */
 export function downloadSkill() {
-  // at the end: the first lines of a skill have to stay its name and description
-  const text = `${skill}\n## Disclaimer\n${DISCLAIMER.slice(1).join('\n')}\n`
-  save('biodatum-pipeline-skill.zip', zipSync({ 'biodatum-pipeline/SKILL.md': strToU8(text) }) as Uint8Array<ArrayBuffer>, 'application/zip')
+  const files = skillFiles({ skill, schema: graphSchema, example }, tools, new Date().toISOString().slice(0, 10))
+  const entries = Object.fromEntries(Object.entries(files).map(([name, content]) => [`biodatum-pipeline/${name}`, strToU8(content)]))
+  save('biodatum-pipeline-skill.zip', zipSync(entries) as Uint8Array<ArrayBuffer>, 'application/zip')
 }

@@ -18,7 +18,7 @@ function restore(key: string): string[] {
   }
 }
 
-export function Palette({ present, onAdd }: { present: string[]; onAdd: (what: string) => void }) {
+export function Palette({ present, onAdd, onGetSkill }: { present: string[]; onAdd: (what: string) => void; onGetSkill: () => void }) {
   const [query, setQuery] = useState('')
   const [collapsed, setCollapsed] = useState<string[]>(() => restore(STORE))
   const [hidden, setHidden] = useState<string[]>(() => restore(HIDDEN).filter((c) => OPTIONAL.includes(c)))
@@ -49,10 +49,12 @@ export function Palette({ present, onAdd }: { present: string[]; onAdd: (what: s
           <p>Hidden tools are still found by the filter and by Find.</p>
         </fieldset>
       )}
-      <button type="button" className="link" onClick={() => setCollapsed(allClosed ? [] : CATEGORIES)}>
-        {allClosed ? 'Expand all' : 'Collapse all'}
-      </button>
-      {hidden.length > 0 && query === '' && <button type="button" className="link" onClick={() => setSettings(true)}>{hidden.length} hidden</button>}
+      <div>
+        <button type="button" className="link" onClick={() => setCollapsed(allClosed ? [] : CATEGORIES)}>
+          {allClosed ? 'Expand all' : 'Collapse all'}
+        </button>
+        {hidden.length > 0 && query === '' && <button type="button" className="link" onClick={() => setSettings(true)}>{hidden.length} hidden</button>}
+      </div>
       {CATEGORIES.map((category) => {
         const list = matches.filter((i) => i.category === category)
         // a filter looks everywhere, so that a hidden tool is not taken for a missing one
@@ -94,6 +96,9 @@ export function Palette({ present, onAdd }: { present: string[]; onAdd: (what: s
           </div>
         )
       })}
+      <div className="get-skill">
+        <button type="button" className="request" onClick={onGetSkill} title="Let an AI assistant build pipelines with this builder">Get Skill</button>
+      </div>
     </nav>
   )
 }
