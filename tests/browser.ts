@@ -259,6 +259,20 @@ try {
   await drawing.close()
   console.log('PASS draft tools')
 
+  // the skill: what is downloaded is the file of the repository, plus the disclaimer
+  const getting = await open(1500, 900)
+  await getting.getByRole('button', { name: 'Get Skill' }).click()
+  await getting.screenshot({ path: join(shots, '18-skill.png') })
+  const [skillZip] = await Promise.all([getting.waitForEvent('download'), getting.getByRole('button', { name: 'Download the skill' }).click()])
+  assert.equal(skillZip.suggestedFilename(), 'biodatum-pipeline-skill.zip')
+  const inside = unzipSync(readFileSync(await skillZip.path()))
+  assert.deepEqual(Object.keys(inside), ['biodatum-pipeline/SKILL.md'])
+  const skillText = strFromU8(inside['biodatum-pipeline/SKILL.md'])
+  assert.ok(skillText.startsWith(readFileSync(join(root, 'skills', 'biodatum-pipeline', 'SKILL.md'), 'utf8')))
+  assert.match(skillText, /## Disclaimer[\s\S]*without warranty/)
+  await getting.close()
+  console.log('PASS get the skill')
+
   // templates, and a graph file that is not valid
   for (const name of ['short_reads', 'read_qc', 'assembly_qc']) {
     await workflow(page, name)
