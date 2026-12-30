@@ -6,6 +6,8 @@ Newest first within each section. A decision is changed by adding a new dated en
 
 | Date | Decision | Reason | Consequence |
 |---|---|---|---|
+| 2026-12-30 | Templates and glue steps live in this repository. A tool that only makes sense inside one workflow is allowed in `spec/tools/`. | One place for what the builder generates. | Replaces the open question below; `variant_panel` is a template here. |
+| 2026-12-30 | Flow control: FOR box, IF/ELSE on a file given at start, and the Cartesian product as an operator (`design/flow-control.md`). | Workflows with loops and branches can be drawn. | No single-script export for them. |
 | 2026-12-30 | `spec/tools/` is the only tool definition; `catalogue/modules/` is removed. Tools are named by their folder (`fastp`), former names still open. | A tool is written once, by the maintainer or a contributor. | Generated projects are unchanged. |
 | 2026-12-30 | A graph may describe draft tools (ports only, no code). They can be drawn and shared, not downloaded. | Users see a pipeline before its tools are released, and no unreviewed code reaches the site. | See `schema/graph.schema.json`. |
 | 2026-12-30 | Contributions from others go to the branch `contrib` through pull requests with automatic checks; only the maintainer moves them to `main`. | `main` deploys the live site, and a tool is a shell script that users run. | See `CONTRIBUTING.md`. A contribution is limited to `spec/tools/<id>/`. |
@@ -30,7 +32,7 @@ Newest first within each section. A decision is changed by adding a new dated en
 - Snakemake is built before Ginkgo; Ginkgo starts as a small trial.
 
 ## Open
-- Where do glue steps and templates live, and what does `biodatum/workflows` hold when code is generated for several managers?
+- What does `biodatum/workflows` still hold now that templates live here?
 - `biodatum/workflows` `DEVELOPMENT.md` tells developers to use the nf-core module where one exists, which no longer holds for the builder.
 - Further ideas for the builder, still to be discussed.
 
