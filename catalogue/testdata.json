@@ -105,18 +105,18 @@
       "samples": [
         {
           "sample": "demo",
-          "gvcf": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/7e5fe6f6f6deae125097b7be5b3618198ce69962/testdata/variant_panel/sample.g.vcf.gz",
-          "long_bam": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/7e5fe6f6f6deae125097b7be5b3618198ce69962/testdata/variant_panel/long.bam"
+          "gvcf": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/34fc3350d3492697469ea35f96384a633bc3ec17/testdata/variant_panel/sample.g.vcf.gz",
+          "long_bam": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/34fc3350d3492697469ea35f96384a633bc3ec17/testdata/variant_panel/long.bam"
         }
       ],
       "references": {
-        "dbsnp": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/7e5fe6f6f6deae125097b7be5b3618198ce69962/testdata/variant_panel/dbsnp.vcf",
-        "mask": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/7e5fe6f6f6deae125097b7be5b3618198ce69962/testdata/variant_panel/mask.bed",
-        "truth_vcf": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/7e5fe6f6f6deae125097b7be5b3618198ce69962/testdata/variant_panel/truth.vcf.gz"
+        "dbsnp": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/34fc3350d3492697469ea35f96384a633bc3ec17/testdata/variant_panel/dbsnp.vcf",
+        "mask": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/34fc3350d3492697469ea35f96384a633bc3ec17/testdata/variant_panel/mask.bed",
+        "truth_vcf": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/34fc3350d3492697469ea35f96384a633bc3ec17/testdata/variant_panel/truth.vcf.gz"
       },
       "sets": {
         "panels": [
-          "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/7e5fe6f6f6deae125097b7be5b3618198ce69962/testdata/variant_panel/demo.tsv"
+          "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/34fc3350d3492697469ea35f96384a633bc3ec17/testdata/variant_panel/demo.tsv"
         ]
       }
     }
