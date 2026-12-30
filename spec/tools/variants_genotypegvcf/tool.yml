@@ -1,0 +1,24 @@
+schema: 1
+id: variants_genotypegvcf
+label: Panel genotypes (GVCF)
+category: Variants
+summary: "Genotypes of listed sites from a single-sample GVCF"
+resources:
+  threads: 1
+  memory_gb: 4
+inputs:
+- id: sites
+  accepts:
+  - sites
+  files: one
+- id: gvcf
+  accepts:
+  - gvcf
+  files: one
+outputs:
+- id: genotypes
+  type: genotypes
+  path: '{prefix}.short.tsv'
+report_versions:
+  pysam: "python -c 'import pysam; print(pysam.__version__)'"
+methods: "Genotypes at the listed sites were read from a single-sample GVCF, reference blocks included, with a custom Python script using pysam v{pysam}."

@@ -1,0 +1,1 @@
+[{"name": "synthetic", "inputs": {"sites": ["test/demo.sites.tsv"], "gvcf": ["test/sample.g.vcf.gz"]}}]

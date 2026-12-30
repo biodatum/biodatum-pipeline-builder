@@ -1,0 +1,36 @@
+schema: 1
+id: panel_report
+label: Panel table
+category: Variants
+summary: "One table: genotypes of both read types, their agreement and a reliability flag"
+resources:
+  threads: 1
+  memory_gb: 4
+inputs:
+- id: panel
+  accepts:
+  - tsv
+  files: one
+- id: sites
+  accepts:
+  - sites
+  files: one
+- id: short_reads
+  accepts:
+  - genotypes
+  files: one
+- id: long_reads
+  accepts:
+  - allele_counts
+  files: one
+- id: mask
+  accepts:
+  - bed
+  files: one
+outputs:
+- id: table
+  type: panel_table
+  path: '{prefix}.panel.tsv'
+report_versions:
+  pysam: "python -c 'import pysam; print(pysam.__version__)'"
+methods: "Short-read genotypes and long-read allele counts were joined per variant and compared (an allele counted as present in long reads at a fraction of at least 0.2 with at least 8 reads); sites outside the reliability mask were flagged (custom Python script, pysam v{pysam} environment)."

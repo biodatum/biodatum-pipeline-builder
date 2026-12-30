@@ -9,7 +9,7 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,60}$/
 const NODE_ID = /^[a-z][a-z0-9_]{0,30}$/
 const PARAM = /^[a-z][a-z0-9_]{0,30}$/
 export const SAFE_ARGS = /^[A-Za-z0-9 _.,:=+/%-]*$/
-const COLUMNS = ['reads', 'long_reads', 'assembly']
+const COLUMNS = ['reads', 'long_reads', 'assembly', 'gvcf', 'long_bam']
 const RESERVED_PARAMS = ['input', 'outdir', 'max_cpus', 'max_memory', 'help', 'region', 'keep_fraction']
 
 export interface Connection {

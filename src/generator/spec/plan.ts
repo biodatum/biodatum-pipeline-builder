@@ -199,7 +199,7 @@ export function plan(graph: Graph, tools: Tools, partial = false): Plan {
 
 /** Samplesheet columns that the pipeline reads. */
 export function headers(p: Plan): string[] {
-  return (['reads', 'long_reads', 'assembly'] as const)
+  return (['reads', 'long_reads', 'assembly', 'gvcf', 'long_bam'] as const)
     .filter((c) => p.columns.includes(c))
     .flatMap((c) => (c === 'reads' ? (p.paired ? ['fastq_1', 'fastq_2'] : ['fastq_1']) : [c]))
 }
@@ -211,7 +211,7 @@ export function together(p: Plan): { step: string; columns: string[] }[] {
 
 /** A samplesheet with one made-up sample, to show the form. */
 const example = (p: Plan) => {
-  const path: Record<string, string> = { fastq_1: p.paired ? '/path/s1_R1.fastq.gz' : '/path/s1.fastq.gz', fastq_2: p.paired ? '/path/s1_R2.fastq.gz' : '', long_reads: '/path/s1.long.fastq.gz', assembly: '/path/s1.fasta' }
+  const path: Record<string, string> = { fastq_1: p.paired ? '/path/s1_R1.fastq.gz' : '/path/s1.fastq.gz', fastq_2: p.paired ? '/path/s1_R2.fastq.gz' : '', long_reads: '/path/s1.long.fastq.gz', assembly: '/path/s1.fasta', gvcf: '/path/s1.g.vcf.gz', long_bam: '/path/s1.long.bam' }
   return `sample,${headers(p).join(',')}\ns1,${headers(p).map((h) => path[h] ?? `/path/s1.${h}`).join(',')}`
 }
 

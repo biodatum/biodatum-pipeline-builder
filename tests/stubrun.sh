@@ -8,22 +8,25 @@ NXF=${NXF:-nextflow}
 work=$PWD/build/stub
 rm -rf "$work"
 mkdir -p "$work/shims" "$work/data"
-for tool in fastp fastqc multiqc NanoPlot chopper pigz bwa samtools picard gatk mosdepth yak inspector.py craq samtools tabix bcftools; do
+for tool in fastp fastqc multiqc NanoPlot chopper pigz bwa samtools picard gatk mosdepth yak inspector.py craq samtools tabix bcftools python; do
     printf '#!/bin/sh\necho "%s Version: v0.0.0-shim"\n' "$tool" > "$work/shims/$tool"
     chmod +x "$work/shims/$tool"
 done
 
 cd "$work/data"
-echo "sample,fastq_1,fastq_2,long_reads,assembly" > samplesheet.csv
+echo "sample,fastq_1,fastq_2,long_reads,assembly,gvcf,long_bam" > samplesheet.csv
 for s in s1 s2; do
     for f in ${s}_R1 ${s}_R2 ${s}_long; do echo | gzip > $f.fastq.gz; done
     echo ">c" > $s.fasta
-    echo "$s,$PWD/${s}_R1.fastq.gz,$PWD/${s}_R2.fastq.gz,$PWD/${s}_long.fastq.gz,$PWD/$s.fasta" >> samplesheet.csv
+    touch $s.g.vcf.gz $s.long.bam
+    echo "$s,$PWD/${s}_R1.fastq.gz,$PWD/${s}_R2.fastq.gz,$PWD/${s}_long.fastq.gz,$PWD/$s.fasta,$PWD/$s.g.vcf.gz,$PWD/$s.long.bam" >> samplesheet.csv
 done
 echo ">chr" > genome.fasta
 touch genome.fai genome.yak genome.dict
 printf 'chr20\t0\t100\n' > exons.bed; cp exons.bed genes.bed
 echo ">adapter" > adapters.fasta
+printf 'gene\trsid\n' > demo.tsv
+touch genome.dbsnp genome.mask genome.truth_vcf
 mkdir genome.bwa_index
 touch genome.bwa_index/genome.amb
 
@@ -32,8 +35,11 @@ failed=0
 for template in ../../../templates/*.json ../../../tests/graphs/*.json; do
     name=$(basename "$template" .json)
     extra=(); config=()
-    if grep -q '"param": "panels"' "$template"; then extra+=(--panels "$work/data/*.bed"); config+=("panels=$work/data/*.bed"); fi
-    for param in fasta fai dict yak bwa_index; do
+    if grep -q '"param": "panels"' "$template"; then
+        kind=bed; ! grep -q '"dataType": "tsv"' "$template" || kind=tsv
+        extra+=(--panels "$work/data/*.$kind"); config+=("panels=$work/data/*.$kind")
+    fi
+    for param in fasta fai dict yak bwa_index dbsnp mask truth_vcf; do
         if grep -q "\"param\": \"$param\"" "$template"; then extra+=("--$param" "$work/data/genome.$param"); config+=("$param=$work/data/genome.$param"); fi
     done
     grep -q '"type": "samples"' "$template" && { extra+=(--input "$work/data/samplesheet.csv"); config+=("input=$work/data/samplesheet.csv"); }

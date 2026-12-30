@@ -1,0 +1,28 @@
+schema: 1
+id: variants_countlong
+label: Panel counts (long reads)
+category: Variants
+summary: "Allele counts at listed sites in aligned long reads (BAM)"
+resources:
+  threads: 1
+  memory_gb: 4
+inputs:
+- id: sites
+  accepts:
+  - sites
+  files: one
+- id: bam
+  accepts:
+  - long_bam
+  - bam
+  files: one
+outputs:
+- id: counts
+  type: allele_counts
+  path: '{prefix}.long.tsv'
+- id: reads
+  type: read_alleles
+  path: '{prefix}.reads.tsv'
+report_versions:
+  pysam: "python -c 'import pysam; print(pysam.__version__)'"
+methods: "Alleles were counted at the listed sites in long-read alignments (mapping quality at least 20) with a custom Python script using pysam v{pysam}."

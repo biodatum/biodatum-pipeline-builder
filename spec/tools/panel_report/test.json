@@ -1,0 +1,1 @@
+[{"name": "synthetic", "inputs": {"panel": ["test/demo.tsv"], "sites": ["test/demo.sites.tsv"], "mask": ["test/mask.bed"], "short_reads": ["test/demo.short.tsv"], "long_reads": ["test/demo.long.tsv"]}}]

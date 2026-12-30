@@ -30,7 +30,7 @@ export interface StepCommand {
 }
 
 const quote = (s: string) => `'${s.replaceAll("'", "'\\''")}'`
-const COLUMN_FILES: Record<Column, string> = { reads: 'READS', long_reads: 'LONG_READS', assembly: 'ASSEMBLY' }
+const COLUMN_FILES: Record<Column, string> = { reads: 'READS', long_reads: 'LONG_READS', assembly: 'ASSEMBLY', gvcf: 'GVCF', long_bam: 'LONG_BAM' }
 const prefixOf = (step: Step) => (step.perSample ? `\${SAMPLE}${step.suffix}` : step.id)
 const resultOf = (step: Step, name: string) => `"$OUT/${step.folder}/${name.replace('{prefix}', prefixOf(step))}"`
 
@@ -109,6 +109,8 @@ const SHEET: Record<string, { array: string; variable: string }> = {
   fastq_1: { array: 'FASTQ_1', variable: 'READS_1' },
   fastq_2: { array: 'FASTQ_2', variable: 'READS_2' },
   long_reads: { array: 'LONG', variable: 'LONG_READS' },
+  gvcf: { array: 'GVCFS', variable: 'GVCF' },
+  long_bam: { array: 'LONG_BAMS', variable: 'LONG_BAM' },
   assembly: { array: 'ASM', variable: 'ASSEMBLY' },
 }
 const arrayOf = (column: Column) => SHEET[column === 'reads' ? 'fastq_1' : column].array
@@ -166,7 +168,7 @@ function fromFolder(planned: Plan): string | null {
   if (planned.columns.length !== 1) return null
   const [column] = planned.columns
   const pairs = column === 'reads' && planned.paired
-  const endings = column === 'assembly' ? ['.fasta.gz', '.fa.gz', '.fasta', '.fa'] : ['.fastq.gz', '.fq.gz']
+  const endings = { reads: ['.fastq.gz', '.fq.gz'], long_reads: ['.fastq.gz', '.fq.gz'], assembly: ['.fasta.gz', '.fa.gz', '.fasta', '.fa'], gvcf: ['.g.vcf.gz'], long_bam: ['.bam'] }[column]
   const pattern = pairs ? '<sample>_R1.fastq.gz and <sample>_R2.fastq.gz' : `<sample>${endings[0]}`
   const take = pairs
     ? `        case $name in

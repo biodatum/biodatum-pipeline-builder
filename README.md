@@ -38,7 +38,8 @@ builds a pipeline with these tools, writes the missing ones, runs the result on 
 | `src/generator/spec/` | planner and one generator per workflow manager |
 | `src/editor/` | React Flow editor; `model.ts` holds the graph operations without UI |
 | `catalogue/` | test data, test records, tested versions, learn links |
-| `templates/` | the five workflows |
+| `templates/` | the workflows offered in the editor |
+| `panels/`, `testdata/` | variant lists for the panel workflow; small public or synthetic test files |
 | `skills/` | the agent skill |
 | `tests/` | unit, browser, stub and real runs |
 

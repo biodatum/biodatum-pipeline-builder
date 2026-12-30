@@ -79,7 +79,7 @@ export interface ModuleSpec {
   perItem?: boolean
 }
 
-export type Column = 'reads' | 'long_reads' | 'assembly'
+export type Column = 'reads' | 'long_reads' | 'assembly' | 'gvcf' | 'long_bam'
 
 export type GraphNode =
   | { id: string; type: 'samples'; columns: Column[] }
