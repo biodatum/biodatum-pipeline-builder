@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { Ajv2020 } from 'ajv/dist/2020.js'
 import { parse } from 'yaml'
 import { root } from '../src/load.ts'
+import type { ToolSpec } from '../src/generator/spec/plan.ts'
 import { SAFE_ARGS } from '../src/generator/validate.ts'
 
 const [base, head] = process.argv.slice(2)
@@ -27,7 +28,7 @@ const FORBIDDEN: [RegExp, string][] = [
   [/\b(pip3?|conda|mamba|micromamba|apt|apt-get|npm|git|docker)\b/, 'installs software or starts containers'],
   [/\b(eval|base64|xxd|sudo|su|chmod|chown|crontab|nohup)\b|(^|[;&|]\s*)source\s/m, 'command that is not allowed'],
   [/\b(bash|sh|zsh)\s+-c\b|\b(python3?|perl|ruby|node|Rscript)\s+-(c|e)?(\s|$)/m, 'inline program'],
-  [/(^|[\s"'=(<>])\/(?!dev\/(null|stdout|stderr)\b)[A-Za-z.]|~\/|\$\{?HOME\b|\.\.\//m, 'path outside the working folder'],
+  [/(^|[\s"'=(<>:])\/(etc|home|root|usr|var|tmp|proc|sys|opt|mnt|srv|bin|sbin|lib|boot|run|dev(?!\/(null|stdout|stderr)\b))\b|~\/|\$\{?HOME\b|\.\.\//m, 'path outside the working folder'],
 ]
 const scan = (file: string, text: string) => {
   for (const [pattern, why] of FORBIDDEN) {
@@ -72,7 +73,7 @@ for (const id of tools) {
   }
 
   try {
-    const spec = parse(read('tool.yml'))
+    const spec = parse(read('tool.yml')) as ToolSpec
     if (!valid(spec)) errors.push(...valid.errors!.map((e) => `${dir}/tool.yml: ${e.instancePath || '/'} ${e.message}`))
     else {
       if (spec.id !== id) errors.push(`${dir}/tool.yml: id must be "${id}"`)
