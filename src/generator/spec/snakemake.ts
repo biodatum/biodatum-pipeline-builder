@@ -49,6 +49,12 @@ function rule(step: Step, plan: Plan): string {
     if (!s.when?.length) return own
     return own.startsWith('lambda w: ') ? `lambda w: ${own.slice(10)} if ${given(s)} else []` : `${own} if ${given(s)} else []`
   })
+  // the two branches of an IF meet at an input: the one that was taken provides the file(s)
+  const joined = (sources: Source[]) => {
+    const paths = sources.map((s) => files(s, plan, false))
+    const fill = (path: string) => (path.startsWith('lambda w: ') ? path.slice(10) : path.startsWith('config') ? path : `${path}.format(**w)`)
+    return paths[0].map((_, k) => `lambda w: ${sources.slice(0, -1).map((s, n) => `${fill(paths[n][k])} if ${given(s)} else `).join('')}${fill(paths.at(-1)![k])}`)
+  }
   for (const { input: i, sources } of step.inputs) {
     if (i.files === 'many') {
       sources.forEach((s, k) => gathered(s, i.gather).forEach((expr, j) => input.push(`${i.id}_${k}_${j} = ${expr}`)))
@@ -56,19 +62,13 @@ function rule(step: Step, plan: Plan): string {
       stage.push(`n=0; for f in ${keys.join(' ')}; do n=$((n+1)); mkdir -p "$work/in/${i.id}/$n"; ln -s "$(realpath "$f")" "$work/in/${i.id}/$n/"; done`)
       env.push(`${variable(i.id)}=in/${i.id}`)
     } else if (i.files === 'reads') {
-      const found = sources.length ? files(sources[0], plan, false) : []
+      const found = sources.length > 1 ? joined(sources) : sources.length ? files(sources[0], plan, false) : []
       for (const k of [0, 1]) {
         if (found[k]) input.push(`${i.id}${k + 1} = ${found[k]}`)
         env.push(`${variable(i.id)}${k + 1}=${found[k] ? real(`${i.id}${k + 1}`) : ''}`)
       }
-    } else if (sources.length > 1) {
-      // the two branches of an IF meet here: the one that was taken provides the file
-      const path = (s: Source) => files(s, plan, false)[0]
-      const fill = (s: Source) => (path(s).startsWith('lambda w: ') ? path(s).slice(10) : path(s).startsWith('config') ? path(s) : `${path(s)}.format(**w)`)
-      input.push(`${i.id} = lambda w: ${sources.slice(0, -1).map((s) => `${fill(s)} if ${given(s)} else `).join('')}${fill(sources.at(-1)!)}`)
-      env.push(`${variable(i.id)}=${real(i.id)}`)
     } else {
-      if (sources.length) input.push(`${i.id} = ${files(sources[0], plan, false)[0]}`)
+      if (sources.length) input.push(`${i.id} = ${sources.length > 1 ? joined(sources)[0] : files(sources[0], plan, false)[0]}`)
       env.push(`${variable(i.id)}=${sources.length ? real(i.id) : ''}`)
     }
   }
