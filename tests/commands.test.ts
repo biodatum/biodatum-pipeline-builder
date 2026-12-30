@@ -42,8 +42,16 @@ test('methods mention connected optional inputs only', () => {
 
 const tools = loadTools()
 
+// loops and branches cannot be written as one script
+const flow = (file: string) => template(file).nodes.some((n) => ['for', 'if', 'product'].includes(n.type))
+const scriptable = readdirSync(join(root, 'templates')).filter((f) => !flow(f))
+
+test('a workflow with loops or branches is not turned into a single script', () => {
+  for (const file of readdirSync(join(root, 'templates')).filter(flow)) assert.throws(() => script(template(file), tools), /no loops or branches/, file)
+})
+
 test('the script of every template leaves no gaps, is valid bash and runs the projects\' scripts unchanged', () => {
-  for (const file of readdirSync(join(root, 'templates'))) {
+  for (const file of scriptable) {
     const graph = template(file)
     const text = script(graph, tools)
     assert.doesNotMatch(text, /'<|undefined|\{(region|chromosome|keep_fraction|prefix)\}/, file)
@@ -53,7 +61,7 @@ test('the script of every template leaves no gaps, is valid bash and runs the pr
 })
 
 test('every variable a script reads is set for it', () => {
-  for (const file of readdirSync(join(root, 'templates')))
+  for (const file of scriptable)
     for (const { step, env } of commandsOf(template(file), tools)) {
       const read = new Set([...step.tool.script.matchAll(/\$\{?((?:IN_[A-Z0-9_]+)|SAMPLE|PREFIX|THREADS|MEMORY_MB|ARGS)/g)].map((m) => m[1]))
       for (const name of read) assert.ok(env.some(([n]) => n === name), `${file}: ${step.id} reads ${name}`)
@@ -72,7 +80,7 @@ test('the script carries the settings and the names the pipeline would use', () 
 })
 
 test('no two steps of a template write the same file', () => {
-  for (const file of readdirSync(join(root, 'templates'))) {
+  for (const file of scriptable) {
     const made = commandsOf(template(file), tools).flatMap(({ step }) => step.outputs.flatMap((o) => o.names.map((n) => `${step.folder}/${n.replace('{prefix}', step.perSample ? step.suffix : step.id)}`)))
     assert.equal(new Set(made).size, made.length, `${file}: ${made.join(' ')}`)
   }

@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "name": "variants-by-chromosome",
+  "description": "Alignment, duplicate marking and variant calling, one chromosome at a time; the parts are merged into one VCF per sample.",
+  "nodes": [
+    {
+      "id": "samples",
+      "type": "samples",
+      "columns": [
+        "reads"
+      ]
+    },
+    {
+      "id": "genome",
+      "type": "reference",
+      "dataType": "fasta",
+      "param": "fasta"
+    },
+    {
+      "id": "chrom",
+      "type": "for",
+      "items": [
+        "chr1",
+        "chr2",
+        "chr3",
+        "chr4",
+        "chr5",
+        "chr6",
+        "chr7",
+        "chr8",
+        "chr9",
+        "chr10",
+        "chr11",
+        "chr12",
+        "chr13",
+        "chr14",
+        "chr15",
+        "chr16",
+        "chr17",
+        "chr18",
+        "chr19",
+        "chr20",
+        "chr21",
+        "chr22",
+        "chrX",
+        "chrY"
+      ]
+    },
+    {
+      "id": "bwa_index",
+      "type": "module",
+      "module": "bwa_index"
+    },
+    {
+      "id": "faidx",
+      "type": "module",
+      "module": "samtools_faidx"
+    },
+    {
+      "id": "dict",
+      "type": "module",
+      "module": "gatk4_dict"
+    },
+    {
+      "id": "align",
+      "type": "module",
+      "module": "bwa_mem"
+    },
+    {
+      "id": "markdup",
+      "type": "module",
+      "module": "picard_markduplicates"
+    },
+    {
+      "id": "bam_index",
+      "type": "module",
+      "module": "samtools_index"
+    },
+    {
+      "id": "call",
+      "type": "module",
+      "module": "gatk4_haplotypecaller",
+      "parent": "chrom"
+    },
+    {
+      "id": "merge",
+      "type": "module",
+      "module": "bcftools_concat"
+    }
+  ],
+  "edges": [
+    {
+      "from": "samples.reads",
+      "to": "align.reads"
+    },
+    {
+      "from": "genome.file",
+      "to": "bwa_index.fasta"
+    },
+    {
+      "from": "genome.file",
+      "to": "faidx.fasta"
+    },
+    {
+      "from": "genome.file",
+      "to": "dict.fasta"
+    },
+    {
+      "from": "bwa_index.index",
+      "to": "align.index"
+    },
+    {
+      "from": "align.bam",
+      "to": "markdup.bam"
+    },
+    {
+      "from": "markdup.bam",
+      "to": "bam_index.bam"
+    },
+    {
+      "from": "markdup.bam",
+      "to": "call.bam"
+    },
+    {
+      "from": "bam_index.index",
+      "to": "call.bai"
+    },
+    {
+      "from": "genome.file",
+      "to": "call.fasta"
+    },
+    {
+      "from": "faidx.fai",
+      "to": "call.fai"
+    },
+    {
+      "from": "dict.dict",
+      "to": "call.dict"
+    },
+    {
+      "from": "call.vcf",
+      "to": "merge.vcfs"
+    }
+  ]
+}

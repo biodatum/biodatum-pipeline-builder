@@ -51,6 +51,53 @@
       "references": {
         "fasta": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/genome/genome.fasta"
       }
+    },
+    {
+      "id": "human_two_parts",
+      "label": "two small human samples with short reads and a 40 kb reference cut in two parts (only about 2% of the reads align to it, so this checks that the steps run, not variant calling)",
+      "samples": [
+        {
+          "sample": "human1",
+          "fastq_1": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test_1.fastq.gz",
+          "fastq_2": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test_2.fastq.gz"
+        },
+        {
+          "sample": "human2",
+          "fastq_1": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test2_1.fastq.gz",
+          "fastq_2": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test2_2.fastq.gz"
+        }
+      ],
+      "references": {
+        "fasta": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/9c98cb50ec122decaa00d56af226b9136ef0ee0b/testdata/chr22_two_parts.fasta"
+      },
+      "params": {
+        "chrom": "chr22_part1,chr22_part2"
+      }
+    },
+    {
+      "id": "human_regions",
+      "label": "two small human samples with short reads, a 40 kb reference and two region files",
+      "samples": [
+        {
+          "sample": "human1",
+          "fastq_1": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test_1.fastq.gz",
+          "fastq_2": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test_2.fastq.gz"
+        },
+        {
+          "sample": "human2",
+          "fastq_1": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test2_1.fastq.gz",
+          "fastq_2": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/illumina/fastq/test2_2.fastq.gz"
+        }
+      ],
+      "references": {
+        "fasta": "https://raw.githubusercontent.com/nf-core/test-datasets/3583d74fdd71dc978b5f6d241adb567e6d0251fe/data/genomics/homo_sapiens/genome/genome.fasta"
+      },
+      "sets": {
+        "panels": [
+          "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/9c98cb50ec122decaa00d56af226b9136ef0ee0b/testdata/first_half.bed",
+          "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/9c98cb50ec122decaa00d56af226b9136ef0ee0b/testdata/second_half.bed"
+        ]
+      }
     }
   ]
 }

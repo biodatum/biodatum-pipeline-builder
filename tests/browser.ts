@@ -279,7 +279,7 @@ try {
   console.log('PASS get the skill')
 
   // templates, and a graph file that is not valid
-  for (const name of ['short_reads', 'read_qc', 'assembly_qc']) {
+  for (const name of ['short_reads', 'read_qc', 'assembly_qc', 'optional_adapters', 'chromosome_variants', 'region_coverage']) {
     await workflow(page, name)
     const recorded = JSON.parse(readFileSync(join(root, 'catalogue', 'tested.json'), 'utf8'))
     const graph: Graph = JSON.parse(readFileSync(join(root, 'templates', `${name}.json`), 'utf8'))
@@ -333,7 +333,7 @@ try {
   const loader = page.getByRole('dialog', { name: 'Start from a workflow' })
   await page.keyboard.press('Control+l')
   await loader.waitFor()
-  assert.equal(await loader.getByRole('option').count(), 5, 'every workflow is listed')
+  assert.equal(await loader.getByRole('option').count(), 8, 'every workflow is listed')
   await page.keyboard.type('asmbly')
   assert.deepEqual(await loader.locator('[data-workflow]').evaluateAll((a) => a.map((e) => e.getAttribute('data-workflow'))), ['assembly_qc'])
   await page.screenshot({ path: join(shots, '16-loader.png') })
@@ -644,6 +644,39 @@ try {
   await flows.close()
   assert.deepEqual(errors, [])
   console.log('PASS flow control and product')
+
+  // tools can be dragged into another order, which is kept
+  const sorting = await open(1500, 950)
+  await sorting.evaluate(() => localStorage.clear())
+  await sorting.reload()
+  const alignment = () => sorting.locator('nav li button.item').evaluateAll((all) => all.map((b) => b.getAttribute('data-add')!).filter((n) => ['bwa_mem', 'picard_markduplicates', 'samtools_index'].includes(n)))
+  const usual = await alignment()
+  await sorting.locator('[data-add="samtools_index"]').dragTo(sorting.locator('[data-add="bwa_mem"]'))
+  assert.deepEqual(await alignment(), ['samtools_index', 'bwa_mem', 'picard_markduplicates'])
+  await sorting.reload()
+  assert.deepEqual(await alignment(), ['samtools_index', 'bwa_mem', 'picard_markduplicates'], 'the order is kept')
+  await sorting.locator('[data-add="samtools_index"]').press('Alt+ArrowDown')
+  assert.deepEqual(await alignment(), ['bwa_mem', 'samtools_index', 'picard_markduplicates'])
+  assert.equal(await sorting.locator('.step').count(), 0, 'moving a tool adds nothing to the pipeline')
+  await sorting.getByRole('button', { name: 'Choose the menus' }).click()
+  await sorting.getByRole('button', { name: 'Usual order' }).click()
+  assert.deepEqual(await alignment(), usual)
+  // and so can the menus themselves
+  const menus = () => sorting.locator('nav [data-menu]').evaluateAll((all) => all.map((d) => d.getAttribute('data-menu')!))
+  const usualMenus = await menus()
+  await sorting.locator('[data-menu="Alignment"] .section').dragTo(sorting.locator('[data-menu="Inputs"] .section'))
+  assert.deepEqual((await menus()).slice(0, 2), ['Alignment', 'Inputs'])
+  await sorting.reload()
+  assert.deepEqual((await menus()).slice(0, 2), ['Alignment', 'Inputs'], 'the order of the menus is kept')
+  await sorting.locator('[data-menu="Alignment"] .section').press('Alt+ArrowDown')
+  assert.deepEqual((await menus()).slice(0, 2), ['Inputs', 'Alignment'])
+  assert.equal(await sorting.locator('[data-menu="Alignment"] li').count(), 3, 'moving a menu does not close it')
+  await sorting.getByRole('button', { name: 'Choose the menus' }).click()
+  await sorting.getByRole('button', { name: 'Usual order' }).click()
+  assert.deepEqual(await menus(), usualMenus)
+  await sorting.close()
+  assert.deepEqual(errors, [])
+  console.log('PASS tools can be reordered')
 
 } finally {
   await browser.close()
