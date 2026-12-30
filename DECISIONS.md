@@ -6,6 +6,7 @@ Newest first within each section. A decision is changed by adding a new dated en
 
 | Date | Decision | Reason | Consequence |
 |---|---|---|---|
+| 2026-12-30 | `biodatum/workflows` is archived. | Its only workflow, `variant_panel`, is a template here. | Workflows are developed in this repository. |
 | 2026-12-30 | Templates and glue steps live in this repository. A tool that only makes sense inside one workflow is allowed in `spec/tools/`. | One place for what the builder generates. | Replaces the open question below; `variant_panel` is a template here. |
 | 2026-12-30 | Flow control: FOR box, IF/ELSE on a file given at start, and the Cartesian product as an operator (`design/flow-control.md`). | Workflows with loops and branches can be drawn. | No single-script export for them. |
 | 2026-12-30 | `spec/tools/` is the only tool definition; `catalogue/modules/` is removed. Tools are named by their folder (`fastp`), former names still open. | A tool is written once, by the maintainer or a contributor. | Generated projects are unchanged. |
@@ -32,8 +33,6 @@ Newest first within each section. A decision is changed by adding a new dated en
 - Snakemake is built before Ginkgo; Ginkgo starts as a small trial.
 
 ## Open
-- What does `biodatum/workflows` still hold now that templates live here?
-- `biodatum/workflows` `DEVELOPMENT.md` tells developers to use the nf-core module where one exists, which no longer holds for the builder.
 - Further ideas for the builder, still to be discussed.
 
 ## 2026-12-23: help in the page
