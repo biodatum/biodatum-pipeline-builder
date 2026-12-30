@@ -1,0 +1,13 @@
+# Plus-strand alleles (GRCh38). source: PMID, then how the allele direction was checked (2026-12-22, PubMed):
+#   confirmed = allele and direction read in the paper; strand = read in the paper on the other strand or as a protein change, converted by us;
+#   locus_only = the paper supports the gene or locus, the allele direction was NOT confirmed there; unsourced = no source checked.
+gene	rsid	haplotype_group	allele_note	source
+TAS2R38	rs713598	TAS2R38	G: taster haplotype (Pro49)	PMID 12595690, 15723792; locus_only
+TAS2R38	rs1726866	TAS2R38	G: taster haplotype (Ala262)	PMID 12595690, 15723792; locus_only
+TAS2R38	rs10246939	TAS2R38	C: taster haplotype (Val296)	PMID 12595690, 15723792; locus_only
+LCT/MCM6	rs4988235	.	A: lactase persistence (-13910T)	PMID 11788828; strand
+ADH1B	rs1229984	.	T: His48 (ADH1B*2), faster alcohol oxidation	PMID 17718394; strand (as Arg48His)
+ALDH2	rs671	.	A: Lys487, inactive enzyme, alcohol flush	PMID 19320537; strand (as Glu487Lys)
+FGF21	rs838133	.	A: more candy/sweet intake	PMID 28467924, 23372041; locus_only
+CYP1A2	rs762551	.	A: higher activity (inducibility) than C	PMID 29282363; confirmed
+OR6A2 region	rs72921001	.	C: more reports of soapy cilantro	unsourced (not indexed in PubMed)

@@ -1,0 +1,25 @@
+# Plus-strand alleles (GRCh38). source: PMID, then how the allele direction was checked (2026-12-22, PubMed):
+#   confirmed = allele and direction read in the paper; strand = read in the paper on the other strand or as a protein change, converted by us;
+#   locus_only = the paper supports the gene or locus, the allele direction was NOT confirmed there; unsourced = no source checked.
+gene	rsid	haplotype_group	allele_note	source
+CYP1A2	rs762551	.	A: higher activity (inducibility) than C	PMID 29282363, 22492992; confirmed
+CYP1A2	rs2472304	.	A: higher habitual caffeine intake	PMID 21490707; confirmed
+CYP1A2	rs2069514	.	A: *1C, lower activity in smokers (meta-analysis 29282363: no consistent effect for variants other than rs762551)	PMID 10101295; confirmed (as -2964G>A)
+CYP1A2	rs35694136	.	deletion: *1D	unsourced
+CYP1A2	rs2069526	.	G: part of the *1K haplotype	PMID 12920202; strand (as -740T>G)
+CYP1A2	rs12720461	.	T: defines *1K, lower activity	PMID 12920202; strand (as -730C>T)
+CYP1A1/2	rs2470893	.	T: higher caffeine intake	PMID 21490707; confirmed
+CYP1A1/2	rs2472297	.	T: higher coffee consumption	PMID 21357676, 25288136; confirmed
+AHR	rs4410790	.	C: higher coffee/caffeine intake	PMID 25288136, 21490707; confirmed
+AHR	rs6968554	.	G: higher coffee consumption	PMID 25288136; confirmed
+POR	rs17685	.	A: higher coffee consumption	PMID 25288136; confirmed
+NAT2	rs1801279	NAT2	A: *14	PMID 10667461 (nomenclature review); locus_only
+NAT2	rs1041983	NAT2	T: part of several slow haplotypes	PMID 10667461 (nomenclature review); locus_only
+NAT2	rs1801280	NAT2	C: *5	PMID 10667461 (nomenclature review); locus_only
+NAT2	rs1799929	NAT2	T: with *5	PMID 10667461 (nomenclature review); locus_only
+NAT2	rs1799930	NAT2	A: *6	PMID 10667461 (nomenclature review); locus_only
+NAT2	rs1208	NAT2	A: state in *4; G is the GRCh38 reference	PMID 10667461 (nomenclature review); locus_only
+NAT2	rs1799931	NAT2	A: *7	PMID 10667461 (nomenclature review); locus_only
+ADORA2A	rs2298383	.	haplotype associated with inattention symptoms	PMID 41175253; locus_only
+ADORA2A	rs5751876	.	T/T: more anxiety after caffeine (1976T/T)	PMID 12825092; confirmed (as 1976C>T)
+ADA	rs73598374	.	variant allele (T): more deep sleep	PMID 16221767; locus_only

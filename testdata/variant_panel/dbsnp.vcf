@@ -1,0 +1,6 @@
+##fileformat=VCFv4.2
+##contig=<ID=chrT,length=400>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+chrT	100	syn1	A	G	.	.	.
+chrT	150	syn2	C	T	.	.	.
+chrT	200	syn3	AT	A	.	.	.
