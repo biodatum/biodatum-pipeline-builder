@@ -124,5 +124,23 @@
     "installer": "conda 26.7.3",
     "profile": "--configfile test/config.yaml",
     "tasks": 23
+  },
+  "f1a9f48bb4664fdf": {
+    "template": "variant_panel",
+    "date": "2026-12-30",
+    "manager": "nextflow",
+    "version": "25.04.6",
+    "installer": "mamba 2.6.2",
+    "profile": "-profile test,mamba",
+    "tasks": 6
+  },
+  "8ad67bdf8367fe21": {
+    "template": "variant_panel",
+    "date": "2026-12-30",
+    "manager": "snakemake",
+    "version": "9.27.2",
+    "installer": "conda 26.7.3",
+    "profile": "--configfile test/config.yaml",
+    "tasks": 19
   }
 }
