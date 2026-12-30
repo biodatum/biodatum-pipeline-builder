@@ -645,6 +645,26 @@ try {
   assert.deepEqual(errors, [])
   console.log('PASS flow control and product')
 
+  // tools can be dragged into another order, which is kept
+  const sorting = await open(1500, 950)
+  await sorting.evaluate(() => localStorage.clear())
+  await sorting.reload()
+  const alignment = () => sorting.locator('nav li button.item').evaluateAll((all) => all.map((b) => b.getAttribute('data-add')!).filter((n) => ['bwa_mem', 'picard_markduplicates', 'samtools_index'].includes(n)))
+  const usual = await alignment()
+  await sorting.locator('[data-add="samtools_index"]').dragTo(sorting.locator('[data-add="bwa_mem"]'))
+  assert.deepEqual(await alignment(), ['samtools_index', 'bwa_mem', 'picard_markduplicates'])
+  await sorting.reload()
+  assert.deepEqual(await alignment(), ['samtools_index', 'bwa_mem', 'picard_markduplicates'], 'the order is kept')
+  await sorting.locator('[data-add="samtools_index"]').press('Alt+ArrowDown')
+  assert.deepEqual(await alignment(), ['bwa_mem', 'samtools_index', 'picard_markduplicates'])
+  assert.equal(await sorting.locator('.step').count(), 0, 'moving a tool adds nothing to the pipeline')
+  await sorting.getByRole('button', { name: 'Choose the menus' }).click()
+  await sorting.getByRole('button', { name: 'Usual order' }).click()
+  assert.deepEqual(await alignment(), usual)
+  await sorting.close()
+  assert.deepEqual(errors, [])
+  console.log('PASS tools can be reordered')
+
 } finally {
   await browser.close()
   server.kill()

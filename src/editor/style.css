@@ -214,3 +214,6 @@ dialog.help pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; max-heigh
 .product > div { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
 .product .port-in { grid-column: 1; }
 .product .port-out { grid-column: 2; }
+
+/* where a dragged tool would go */
+nav li.drop-here button.item { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
