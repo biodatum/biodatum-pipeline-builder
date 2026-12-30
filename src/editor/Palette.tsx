@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CogIcon } from './Icons.tsx'
-import { CATEGORIES, ITEMS, search } from './items.ts'
+import { CATEGORIES, ITEMS, search, type Item } from './items.ts'
 import { inOwnOrder, movedTo } from './order.ts'
 
 export const DRAG = 'application/x-pipeline-node'
@@ -8,11 +8,14 @@ const STORE = 'biodatum-pipeline-builder:collapsed'
 const HIDDEN = 'biodatum-pipeline-builder:hidden'
 const ORDER = 'biodatum-pipeline-builder:order'
 
+// under this key the order of the menus themselves is kept
+const MENUS = 'menus'
+
 function restoreOrder(): Record<string, string[]> {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(ORDER) ?? '{}')
     if (typeof saved !== 'object' || saved === null) return {}
-    return Object.fromEntries(Object.entries(saved).filter(([c, v]) => CATEGORIES.includes(c) && Array.isArray(v) && v.every((x) => typeof x === 'string'))) as Record<string, string[]>
+    return Object.fromEntries(Object.entries(saved).filter(([c, v]) => (c === MENUS || CATEGORIES.includes(c)) && Array.isArray(v) && v.every((x) => typeof x === 'string'))) as Record<string, string[]>
   } catch {
     return {}
   }
@@ -44,6 +47,9 @@ export function Palette({ present, onAdd, onGetSkill }: { present: string[]; onA
     const names = inOwnOrder(ITEMS.filter((i) => i.category === category), o[category]).map((i) => i.what)
     return { ...o, [category]: movedTo(names, what, target) }
   })
+  const menus = inOwnOrder(CATEGORIES.map((c) => ({ what: c }) as Item), order[MENUS]).map((i) => i.what!)
+  const placeMenu = (menu: string, target: string) => setOrder((o) => ({ ...o, [MENUS]: movedTo(menus, menu, target) }))
+  const [menu, setMenu] = useState<string | null>(null)
   useEffect(() => { try { localStorage.setItem(HIDDEN, JSON.stringify(hidden)) } catch { /* not saved */ } }, [hidden])
   useEffect(() => { try { localStorage.setItem(STORE, JSON.stringify(collapsed)) } catch { /* not saved */ } }, [collapsed])
 
@@ -68,7 +74,7 @@ export function Palette({ present, onAdd, onGetSkill }: { present: string[]; onA
             </label>
           ))}
           <p>Hidden tools are still found by the filter and by Find.</p>
-          <p>Drag a tool up or down, or press Alt and an arrow key, to change the order.</p>
+          <p>Drag a tool or a menu heading up or down, or press Alt and an arrow key, to change the order.</p>
           {Object.keys(order).length > 0 && <button type="button" className="link" onClick={() => setOrder({})}>Usual order</button>}
         </fieldset>
       )}
@@ -78,7 +84,7 @@ export function Palette({ present, onAdd, onGetSkill }: { present: string[]; onA
         </button>
         {hidden.length > 0 && query === '' && <button type="button" className="link" onClick={() => setSettings(true)}>{hidden.length} hidden</button>}
       </div>
-      {CATEGORIES.map((category) => {
+      {menus.map((category) => {
         const found = matches.filter((i) => i.category === category)
         // while filtering, the best matches come first
         const list = query === '' ? inOwnOrder(found, order[category]) : found
@@ -87,10 +93,25 @@ export function Palette({ present, onAdd, onGetSkill }: { present: string[]; onA
         if (!list.length || (query === '' && hidden.includes(category))) return null
         // while filtering, every section with a match is shown
         const open = query !== '' || !collapsed.includes(category)
+        const shown = menus.filter((c) => matches.some((i) => i.category === c) && !hidden.includes(c))
         return (
-          <div key={category}>
+          <div
+            key={category}
+            data-menu={category}
+            className={over === `${MENUS}:${category}` && menu !== category ? 'drop-here' : undefined}
+            onDragOver={(e) => { if (menu) { e.preventDefault(); setOver(`${MENUS}:${category}`) } }}
+            onDrop={(e) => { if (menu) { e.preventDefault(); placeMenu(menu, category) } setOver(null) }}
+          >
             <h2>
-              <button type="button" className="section" aria-expanded={open} disabled={query !== ''} onClick={() => toggle(category)}>
+              <button type="button" className="section" aria-expanded={open} disabled={query !== ''} onClick={() => toggle(category)}
+                draggable={query === ''}
+                onDragStart={(e) => { e.dataTransfer.setData('text/plain', category); setMenu(category) }}
+                onDragEnd={() => { setMenu(null); setOver(null) }}
+                onKeyDown={(e) => {
+                  const at = shown.indexOf(category)
+                  const next = e.altKey && e.key === 'ArrowUp' ? shown[at - 1] : e.altKey && e.key === 'ArrowDown' ? shown[at + 1] : undefined
+                  if (next && query === '') { e.preventDefault(); placeMenu(category, next) }
+                }}>
                 <span aria-hidden="true">{open ? '▾' : '▸'}</span>
                 {category}
                 <small>{list.length}</small>
