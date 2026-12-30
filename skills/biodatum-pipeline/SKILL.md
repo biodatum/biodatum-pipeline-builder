@@ -74,16 +74,24 @@ Give the user the file and the link. New tools appear as drafts: they can be see
 
 ## 7. Contribute (only if the user wants to)
 Contributions are public and under the MIT licence; the tool's own licence must allow this use. Only `spec/tools/<id>/` is accepted.
-Ask before each step that publishes something (fork, push, pull request).
+
+It needs a GitHub account, the GitHub command line `gh` signed in (`gh auth status`) and a git name and email (`git config user.name`,
+`user.email`; the email becomes public, GitHub's no-reply address also works). If one is missing, say what to set up, or point to
+uploading the folder on GitHub's website. Never sign in or set them yourself.
+
+Ask before each step that publishes something (fork, push, pull request). Run these in the builder folder, one at a time:
 ```
 git fetch origin && git switch -c tool-<id> origin/contrib
 git add spec/tools/<id> && git commit -m "Add <id>"
 node scripts/check-contribution.ts origin/contrib HEAD
-gh repo fork biodatum/biodatum-pipeline-builder --remote --remote-name fork
+gh repo fork --remote --remote-name fork          # forks the repository of this folder
 git push -u fork tool-<id>
-gh pr create --repo biodatum/biodatum-pipeline-builder --base contrib
+gh pr create --repo biodatum/biodatum-pipeline-builder --base contrib --head "$(gh api user -q .login):tool-<id>" \
+  --title "Add <id>" --body-file ../pipeline/pull-request.md
 ```
-In the pull request say what was tested and how, and that the code was written with an AI agent. A maintainer reviews it before release.
+Write `../pipeline/pull-request.md` first and show it: what the tool does, what was tested and how, and that the code was written with an
+AI agent. The automatic checks start after a maintainer allows them, and a maintainer reviews the code before release. Give the user the
+address of the pull request.
 
 ## Design mode (you cannot run commands)
 The result is one file that the user opens at https://builder.biodatum.io. There they can look at it and change it, download it if all
