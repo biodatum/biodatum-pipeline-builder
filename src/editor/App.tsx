@@ -325,7 +325,6 @@ function Editor() {
         {graph.nodes.length
           ? <button type="button" className="request" onClick={() => setAsking(true)} title="Ask for the pipeline on the canvas: you see the text before GitHub opens">Request Workflow</button>
           : <a className="button request" href={pipelineRequest(graph, catalogue).url} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request Workflow</a>}
-        <button type="button" className="skill" onClick={() => setSkill(true)} title="Let an AI agent build pipelines with this builder">Get Skill</button>
         <button type="button" className="how" onClick={() => setHelp(true)} title="What you need and what to type, before and after downloading">How to run</button>
         <DownloadMenu
           disabled={errors.length > 0 || !!blocked}
@@ -343,7 +342,7 @@ function Editor() {
 
       {skill && <GetSkill onClose={() => setSkill(false)} />}
 
-      <Palette present={present} onAdd={add} />
+      <Palette present={present} onAdd={add} onGetSkill={() => setSkill(true)} />
       {loading && (
         <Loader
           workflows={WORKFLOWS}
