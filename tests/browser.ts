@@ -266,11 +266,15 @@ try {
   const [skillZip] = await Promise.all([getting.waitForEvent('download'), getting.getByRole('button', { name: 'Download the skill' }).click()])
   assert.equal(skillZip.suggestedFilename(), 'biodatum-pipeline-skill.zip')
   const inside = unzipSync(readFileSync(await skillZip.path()))
-  assert.deepEqual(Object.keys(inside).sort(), ['SKILL.md', 'TOOLS.md', 'example.graph.json', 'graph.schema.json'].map((f) => `biodatum-pipeline/${f}`))
+  assert.deepEqual(Object.keys(inside).sort(), ['SKILL.md', 'TOOLS.md', 'VERSION', 'example.graph.json', 'graph.schema.json'].map((f) => `biodatum-pipeline/${f}`))
   assert.match(strFromU8(inside['biodatum-pipeline/TOOLS.md']), /^fastp {2}\[Reads\]/m)
   const skillText = strFromU8(inside['biodatum-pipeline/SKILL.md'])
   assert.ok(skillText.startsWith(readFileSync(join(root, 'skills', 'biodatum-pipeline', 'SKILL.md'), 'utf8')))
   assert.match(skillText, /## Disclaimer[\s\S]*without warranty/)
+  // an installed copy compares itself with what the site publishes
+  const published = async (file: string) => (await getting.request.get(`${url}skill/${file}`)).text()
+  assert.equal(strFromU8(inside['biodatum-pipeline/VERSION']), await published('version.txt'))
+  assert.equal(strFromU8(inside['biodatum-pipeline/TOOLS.md']), await published('tools.md'))
   await getting.close()
   console.log('PASS get the skill')
 
