@@ -610,6 +610,41 @@ try {
   assert.deepEqual(errors, [])
   console.log('PASS public data: built by clicking, bad region refused, download equals the generator output')
 
+  // flow control and the product: saved files open with their symbols, and the symbols work when clicked
+  const flows = await open(1700, 1000)
+  for (const name of ['flow_chromosomes', 'flow_product', 'flow_if']) {
+    await flows.evaluate(() => localStorage.clear())
+    await flows.reload()
+    await flows.locator('input[type="file"]').setInputFiles(join(root, 'tests', 'graphs', `${name}.json`))
+    const saved: Graph = JSON.parse(readFileSync(join(root, 'tests', 'graphs', `${name}.json`), 'utf8'))
+    await flows.locator('.react-flow__node').nth(saved.nodes.length - 1).waitFor()
+    assert.equal(await edgeCount(flows), saved.edges.length, `${name}: every connection is drawn`)
+    await flows.getByText('All connections are complete.').waitFor()
+    await flows.getByRole('button', { name: 'Arrange' }).click()
+    await flows.waitForTimeout(700)
+    await flows.screenshot({ path: join(shots, `20-${name}.png`) })
+    const [project] = await Promise.all([flows.waitForEvent('download'), menu(flows, 'Download Project')])
+    assert.ok(Object.keys(unzipSync(readFileSync(await project.path()))).some((f) => f.endsWith('main.nf')), `${name}: a project is downloaded`)
+  }
+  await flows.evaluate(() => localStorage.clear())
+  await flows.reload()
+  for (const what of ['samples', 'reference', 'if', 'fastp', 'for', 'mosdepth']) await flows.locator(`[data-add="${what}"]`).click()
+  await flows.getByRole('button', { name: 'Arrange' }).click()
+  await flows.waitForTimeout(700)
+  await link(flows, 'samples.reads', 'if_given.data')
+  await link(flows, 'fasta_file.file', 'if_given.given')
+  await link(flows, 'if_given.no', 'fastp.reads')
+  assert.equal(await edgeCount(flows), 3, 'data passes through the IF')
+  await flows.locator('[data-node="mosdepth"] header').click()
+  await flows.getByLabel('Repeat inside').selectOption('chrom')
+  const around = (await flows.locator('[data-node="chrom"]').boundingBox())!
+  const step = (await flows.locator('[data-node="mosdepth"]').boundingBox())!
+  assert.ok(step.x > around.x && step.y > around.y && step.x + step.width < around.x + around.width, 'the box surrounds its step')
+  await flows.screenshot({ path: join(shots, '21-clicked.png') })
+  await flows.close()
+  assert.deepEqual(errors, [])
+  console.log('PASS flow control and product')
+
 } finally {
   await browser.close()
   server.kill()

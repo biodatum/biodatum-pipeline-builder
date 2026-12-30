@@ -211,17 +211,62 @@ export const disconnect = (graph: Graph, catalogue: Catalogue, from: string, to:
   prune({ ...graph, edges: graph.edges.filter((e) => e.from !== from || e.to !== to) }, withDrafts(catalogue, graph))
 
 /** Approximate height of a node on the canvas. */
-function height(node: GraphNode, catalogue: Catalogue): number {
-  if (node.type === 'product') return 60
+export function height(node: GraphNode, catalogue: Catalogue): number {
+  if (node.type === 'product') return 80
   const { inputs, outputs } = ports(node, catalogue)
   return 62 + (inputs.length + outputs.length) * 22
+}
+
+export interface Box { x: number; y: number; width: number; height: number }
+
+/** A FOR box surrounds its steps; an empty one has a size of its own. */
+export function boxOf(graph: Graph, catalogue: Catalogue, id: string): Box {
+  const inside = graph.nodes.filter((n) => n.type === 'module' && n.parent === id)
+  const at = (n: GraphNode) => graph.layout?.[n.id] ?? { x: 0, y: 0 }
+  if (!inside.length) return { ...(graph.layout?.[id] ?? { x: 0, y: 0 }), width: 320, height: 200 }
+  const x = Math.min(...inside.map((n) => at(n).x)) - 24
+  const y = Math.min(...inside.map((n) => at(n).y)) - 48
+  return {
+    x, y,
+    width: Math.max(...inside.map((n) => at(n).x + NODE_WIDTH)) + 24 - x,
+    height: Math.max(...inside.map((n) => at(n).y + height(n, catalogue))) + 24 - y,
+  }
+}
+
+/** The graph after nodes were dragged: a moved box takes its steps along, a step dropped on a box goes into it. */
+export function moved(graph: Graph, catalogue: Catalogue, to: { id: string; position: { x: number; y: number } }[]): Graph {
+  const layout = { ...graph.layout }
+  const dragged = new Set(to.map((n) => n.id))
+  for (const { id, position } of to) {
+    if (graph.nodes.find((n) => n.id === id)?.type !== 'for') { layout[id] = position; continue }
+    const box = boxOf(graph, catalogue, id)
+    for (const n of graph.nodes) {
+      if (n.type !== 'module' || n.parent !== id || dragged.has(n.id)) continue
+      const p = layout[n.id] ?? { x: 0, y: 0 }
+      layout[n.id] = { x: p.x + position.x - box.x, y: p.y + position.y - box.y }
+    }
+    layout[id] = position
+  }
+  let next: Graph = { ...graph, layout }
+  for (const { id, position } of to) {
+    const node = next.nodes.find((n) => n.id === id)
+    if (node?.type !== 'module' || node.parent) continue
+    const centre = { x: position.x + NODE_WIDTH / 2, y: position.y + height(node, catalogue) / 2 }
+    const onto = next.nodes.find((n) => {
+      if (n.type !== 'for') return false
+      const b = boxOf(next, catalogue, n.id)
+      return centre.x > b.x && centre.x < b.x + b.width && centre.y > b.y && centre.y < b.y + b.height
+    })
+    if (onto) next = setParent(next, id, onto.id)
+  }
+  return next
 }
 
 /** The first place at or below (then right of) "near" where a node of the given height covers no other node. */
 export function freePlace(graph: Graph, catalogue: Catalogue, near: { x: number; y: number }, needed: number): { x: number; y: number } {
   const covers = (x: number, y: number) =>
     graph.nodes.some((n) => {
-      const p = graph.layout?.[n.id]
+      const p = n.type === 'for' ? undefined : graph.layout?.[n.id]
       return !!p && x < p.x + NODE_WIDTH + 20 && x + NODE_WIDTH + 20 > p.x && y < p.y + height(n, catalogue) + 20 && y + needed + 20 > p.y
     })
   for (let column = 0; ; column++) {

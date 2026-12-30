@@ -3,12 +3,16 @@ import { catalogue } from './data.ts'
 
 export interface Item { what: string; label: string; summary: string; category: string; keywords: string }
 
-export const CATEGORIES = ['Inputs', 'Reads', 'Alignment', 'Variants', 'Assembly', 'Quality control', 'Reference']
+export const CATEGORIES = ['Inputs', 'Flow control', 'Reads', 'Alignment', 'Variants', 'Assembly', 'Quality control', 'Reference']
 
 export const ITEMS: Item[] = [
   { what: 'samples', label: 'Samplesheet', summary: 'One row per sample', category: 'Inputs', keywords: 'input csv' },
   { what: 'public', label: 'Public reads (region)', summary: 'A slice of a public human genome', category: 'Inputs', keywords: 'input test data giab hg002 download' },
   { what: 'reference', label: 'Reference file', summary: 'One file used for all samples', category: 'Inputs', keywords: 'input genome fasta' },
+  { what: 'files', label: 'Set of files', summary: 'One run per file, e.g. region lists', category: 'Inputs', keywords: 'input pattern panel' },
+  { what: 'for', label: 'FOR each', summary: 'Repeat the steps in the box', category: 'Flow control', keywords: 'loop scatter chromosome interval' },
+  { what: 'if', label: 'IF / ELSE', summary: 'Branch on whether a file is given', category: 'Flow control', keywords: 'condition optional' },
+  { what: 'product', label: '× Product', summary: 'Every item with every item', category: 'Flow control', keywords: 'cartesian combine cross all' },
   ...Object.values(catalogue)
     // the public data tools are added by the "Public reads" input, not one by one
     .filter((m) => m.category !== 'Public data')

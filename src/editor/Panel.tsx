@@ -3,6 +3,7 @@ import { inOrder } from '../generator/commands.ts'
 import { DATASETS, MAX_REGION, fractionError, regionError } from '../generator/public.ts'
 import { withDrafts } from '../generator/catalogue.ts'
 import type { Column, Graph, GraphNode } from '../generator/types.ts'
+import { ITEM } from '../generator/flow.ts'
 import { CommandLine } from './CommandLine.tsx'
 import { catalogue } from './data.ts'
 import { Methods } from './Methods.tsx'
@@ -23,6 +24,8 @@ export function Field({ label, value, onCommit, hint }: { label: string; value: 
     </label>
   )
 }
+
+const HEADINGS: Record<string, string> = { samples: 'Samplesheet', public: 'Public reads (region)', reference: 'Reference file', files: 'Set of files', for: 'FOR each', if: 'IF / ELSE', product: '× Product' }
 
 interface Props {
   graph: Graph
@@ -50,7 +53,7 @@ export function Panel({ graph, node, onChange, onSelect }: Props) {
   const spec = node.type === 'module' ? known[node.module] : undefined
   return (
     <section>
-      <h2>{spec?.label ?? (node.type === 'samples' ? 'Samplesheet' : node.type === 'public' ? 'Public reads (region)' : 'Reference file')}</h2>
+      <h2>{spec?.label ?? HEADINGS[node.type]}</h2>
       <Field
         label="Step name"
         value={node.id}
@@ -65,6 +68,16 @@ export function Panel({ graph, node, onChange, onSelect }: Props) {
       {spec && <p className="muted">{spec.summary}. <code>{spec.id}</code></p>}
       {spec && node.type === 'module' && (
         <>
+          {graph.nodes.some((n) => n.type === 'for') && (
+            <label className="field">
+              <span>Repeat inside</span>
+              <select aria-label="Repeat inside" value={node.parent ?? ''} onChange={(e) => onChange(model.setParent(graph, node.id, e.target.value || undefined))}>
+                <option value="">no box</option>
+                {graph.nodes.filter((n) => n.type === 'for').map((n) => <option key={n.id} value={n.id}>FOR each {n.id}</option>)}
+              </select>
+              <small>Or drop the step onto a box.</small>
+            </label>
+          )}
           {spec.draft
             ? <p className="draft-note">Draft tool: not released yet. It can be drawn and connected, but no code can be made from a pipeline that uses it.</p>
             : <Settings key={node.id} spec={spec} node={node} onChange={update} />}
@@ -120,6 +133,34 @@ export function Panel({ graph, node, onChange, onSelect }: Props) {
             These reads were already aligned to the region once, so they map better than real data would.
           </p>
           <CommandLine graph={graph} node={node.id} />
+        </>
+      )}
+      {node.type === 'for' && (
+        <>
+          <p className="muted">The steps in the box run once for each item. A result leaving the box goes to a step that takes many files, which joins the parts.</p>
+          <Field
+            label="Items"
+            value={node.items.join(', ')}
+            hint="For example chromosome names; can be changed when the pipeline starts"
+            onCommit={(text) => {
+              const items = text.split(',').map((i) => i.trim()).filter(Boolean)
+              if (!items.length || items.some((i) => !ITEM.test(i))) return 'Use names of letters, digits and "_", separated by commas.'
+              update({ ...node, items })
+            }}
+          />
+        </>
+      )}
+      {node.type === 'if' && <p className="muted">Data goes to <code>yes</code> if the file connected to <code>given</code> is provided when the pipeline starts, otherwise to <code>no</code>. Both may lead into the same input.</p>}
+      {node.type === 'product' && <p className="muted">Every item of <code>a</code> is paired with every item of <code>b</code>, for example each sample with each file of a set.</p>}
+      {node.type === 'files' && (
+        <>
+          <label className="field">
+            <span>File type</span>
+            <select value={node.dataType} aria-label="File type" onChange={(e) => update({ ...node, dataType: e.target.value })}>
+              {model.referenceTypes(catalogue).map((t) => <option key={t}>{t}</option>)}
+            </select>
+          </label>
+          <Field label="Parameter name" value={node.param} hint="Given on the command line as --name '<pattern>'" onCommit={(param) => update({ ...node, param })} />
         </>
       )}
       {node.type === 'reference' && (

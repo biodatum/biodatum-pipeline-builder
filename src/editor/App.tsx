@@ -77,18 +77,21 @@ function toView(graph: Graph, errors: string[], selected: string | null, previou
   const known = withDrafts(catalogue, graph)
   return graph.nodes.map((node) => {
     const spec = node.type === 'module' ? known[node.module] : undefined
-    const { inputs, outputs } = model.ports(node, known)
+    const { inputs, outputs } = model.ports(node, known, graph)
+    const box = node.type === 'for' ? model.boxOf(graph, known, node.id) : undefined
     return {
       ...before.get(node.id),
       id: node.id,
       type: 'step',
-      position: graph.layout?.[node.id] ?? { x: 0, y: 0 },
+      position: box ? { x: box.x, y: box.y } : (graph.layout?.[node.id] ?? { x: 0, y: 0 }),
+      // the box lies behind its steps and their connections
+      ...(box ? { zIndex: -1, style: { width: box.width, height: box.height } } : {}),
       selected: node.id === selected,
       data: {
         kind: node.type,
         draft: spec?.draft ?? false,
         title: spec?.label ?? KINDS[node.type],
-        subtitle: node.type === 'reference' ? `--${node.param} (${node.dataType})` : node.type === 'public' ? `${node.dataset} ${node.region}` : (spec?.summary ?? ''),
+        subtitle: node.type === 'reference' || node.type === 'files' ? `--${node.param} (${node.dataType})` : node.type === 'for' ? node.items.join(', ') : node.type === 'public' ? `${node.dataset} ${node.region}` : (spec?.summary ?? ''),
         inputs,
         outputs,
         learn: node.type === 'module' ? learn[node.module] : undefined,
@@ -98,7 +101,7 @@ function toView(graph: Graph, errors: string[], selected: string | null, previou
   })
 }
 
-const KINDS: Record<string, string> = { samples: 'Samplesheet', public: 'Public reads (region)', reference: 'Reference file' }
+const KINDS: Record<string, string> = { samples: 'Samplesheet', public: 'Public reads (region)', reference: 'Reference file', files: 'Set of files', for: 'FOR each', if: 'IF given', product: 'Product' }
 
 function Editor() {
   const { value: graph, set: setGraph, undo, redo, canUndo, canRedo } = useHistory<Graph>(restore)
@@ -169,7 +172,7 @@ function Editor() {
   const edges: Edge[] = graph.edges.map(({ from, to }) => {
     const [source, sourceHandle] = from.split('.')
     const [target, targetHandle] = to.split('.')
-    const type = model.ports(graph.nodes.find((n) => n.id === source)!, known).outputs.find((p) => p.name === sourceHandle)?.types[0] ?? ''
+    const type = model.typeOf(graph, known, from) ?? ''
     const id = `${from}>${to}`
     return { id, source, sourceHandle, target, targetHandle, selected: id === selectedEdge, style: { stroke: typeColor(type), strokeWidth: id === selectedEdge ? 4 : 2 } }
   })
@@ -214,7 +217,11 @@ function Editor() {
 
   const add = useCallback((what: string, at?: { x: number; y: number }) => {
     setGraph((g) => {
-      const next = what === 'samples' ? model.addSamples(g, at) : what === 'public' ? model.addPublic(g, at) : what === 'reference' ? model.addReference(g, 'fasta', at) : model.addModule(g, what, at)
+      const adders: Record<string, () => Graph> = {
+        samples: () => model.addSamples(g, at), public: () => model.addPublic(g, at), reference: () => model.addReference(g, 'fasta', at),
+        files: () => model.addFiles(g, 'bed', at), for: () => model.addFor(g, at), if: () => model.addIf(g, at), product: () => model.addProduct(g, at),
+      }
+      const next = adders[what] ? adders[what]() : model.addModule(g, what, at)
       const added = next.nodes.find((n) => !g.nodes.some((o) => o.id === n.id))
       if (added) setSelected(added.id)
       return next
@@ -339,7 +346,9 @@ function Editor() {
           onProject={() => {
             try { downloadProject(graph, manager); helpOnce() } catch (e) { setMessage(`Download failed: ${(e as Error).message}`) }
           }}
-          onCli={() => save(`${graph.name}.commands.sh`, addHeader('commands.sh', script(graph, tools)), 'text/x-shellscript')}
+          onCli={() => {
+            try { save(`${graph.name}.commands.sh`, addHeader('commands.sh', script(graph, tools)), 'text/x-shellscript') } catch (e) { setMessage((e as Error).message) }
+          }}
         />
       </header>
 
@@ -402,7 +411,7 @@ function Editor() {
           deleteKeyCode={['Delete', 'Backspace']}
           onNodesChange={(changes: NodeChange<ViewNode>[]) => setNodes((n) => applyNodeChanges(changes.filter((c) => c.type !== 'remove'), n))}
           onNodeDragStop={(_e, _node, moved) =>
-            setGraph((g) => ({ ...g, layout: { ...g.layout, ...Object.fromEntries(moved.map((n) => [n.id, n.position])) } }))}
+            setGraph((g) => model.moved(g, withDrafts(catalogue, g), moved))}
           onNodeClick={(_e, node) => { setSelected(node.id); setSelectedEdge(null); setJump((j) => j + 1) }}
           onEdgeClick={(_e, edge) => { setSelectedEdge(edge.id); setSelected(null) }}
           onPaneClick={() => { setSelected(null); setSelectedEdge(null) }}

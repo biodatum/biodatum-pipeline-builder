@@ -9,6 +9,8 @@ for f in "$IN_VCFS"/*/*; do
     bcftools index --tbi "part$n.vcf.gz"
     files+=("part$n.vcf.gz")
 done
-bcftools concat --allow-overlaps --threads "$THREADS" --output-type z --output "${PREFIX}.vcf.gz" $ARGS "${files[@]}"
+# concat keeps the order in which the files are named, so the result is sorted afterwards
+bcftools concat --allow-overlaps --threads "$THREADS" --output-type z --output joined.vcf.gz $ARGS "${files[@]}"
+bcftools sort --temp-dir . --output-type z --output "${PREFIX}.vcf.gz" joined.vcf.gz
 bcftools index --tbi "${PREFIX}.vcf.gz"
-rm part*.vcf.gz part*.vcf.gz.tbi
+rm part*.vcf.gz part*.vcf.gz.tbi joined.vcf.gz
