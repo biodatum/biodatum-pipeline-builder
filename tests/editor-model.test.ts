@@ -31,7 +31,7 @@ test('connections are refused with a reason', () => {
   g = model.connect(g, catalogue, 'fastp.reads', 'fastp_2.reads')
   assert.match(model.connectionError(g, catalogue, 'fastp_2.reads', 'fastp.adapters')!, /cannot go into/)
   assert.match(model.connectionError(g, catalogue, 'samples.reads', 'fastp_2.reads')!, /already has/)
-  g = model.disconnect(g, 'samples.reads', 'fastp.reads')
+  g = model.disconnect(g, catalogue, 'samples.reads', 'fastp.reads')
   assert.match(model.connectionError(g, catalogue, 'fastp_2.reads', 'fastp.reads')!, /loop/)
 })
 
@@ -41,7 +41,7 @@ test('renaming and removing keep the edges consistent', () => {
   assert.ok(renamed.edges.some((e) => e.from === 'clean.reads') && !renamed.edges.some((e) => e.from.startsWith('trim.')))
   assert.equal(typeof model.renameNode(g, 'trim', 'align'), 'string')
   assert.equal(typeof model.renameNode(g, 'trim', 'Bad name'), 'string')
-  assert.ok(model.removeNode(g, 'align').edges.every((e) => !e.from.startsWith('align.') && !e.to.startsWith('align.')))
+  assert.ok(model.removeNode(g, catalogue, 'align').edges.every((e) => !e.from.startsWith('align.') && !e.to.startsWith('align.')))
 })
 
 test('removing a samplesheet column removes its connections', () => {

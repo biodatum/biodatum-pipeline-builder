@@ -5,11 +5,13 @@ export interface Slot {
   optional?: boolean
   /** Takes any number of connections and gathers all files (e.g. MultiQC). */
   collect?: boolean
+  /** A collecting input that gathers the parts of one sample instead of everything. */
+  gather?: 'sample'
 }
 
 export type Arg = { tuple: Slot[] }
 
-export interface ToolInput { id: string; accepts: string[]; files: 'one' | 'reads' | 'many' | 'directory'; optional?: boolean; says?: string }
+export interface ToolInput { id: string; accepts: string[]; files: 'one' | 'reads' | 'many' | 'directory'; optional?: boolean; says?: string; gather?: 'sample' }
 export interface ToolOutput { id: string; type: string; path?: string; paired?: string[]; single?: string[]; directory?: boolean }
 
 /** A tool that is not released yet, as a graph carries it: enough to draw and connect it, and no code. */
@@ -73,6 +75,8 @@ export interface ModuleSpec {
   /** Methods text; "[...]" is for the author. */
   methods: string
   draft?: boolean
+  /** The tool can be restricted to one item of a FOR box. */
+  perItem?: boolean
 }
 
 export type Column = 'reads' | 'long_reads' | 'assembly'
@@ -82,7 +86,15 @@ export type GraphNode =
   | { id: string; type: 'reference'; dataType: string; param: string }
   /** Public data fetched by region while the pipeline runs (see public.ts). */
   | { id: string; type: 'public'; dataset: 'HG002'; region: string; fraction: number }
-  | { id: string; type: 'module'; module: string; args?: string; options?: Record<string, OptionValue>; useDefaults?: boolean }
+  | { id: string; type: 'module'; module: string; args?: string; options?: Record<string, OptionValue>; useDefaults?: boolean; parent?: string }
+  /** A box: the steps inside (`parent`) run once per item. */
+  | { id: string; type: 'for'; items: string[] }
+  /** A set of files given as a pattern: each file is one item. */
+  | { id: string; type: 'files'; dataType: string; param: string }
+  /** Passes `data` to `yes` if the file at `given` was provided, else to `no`. */
+  | { id: string; type: 'if' }
+  /** Cartesian product: every item of `a` with every item of `b`. */
+  | { id: string; type: 'product' }
 
 export interface Edge {
   from: string // "<node>.<output>"

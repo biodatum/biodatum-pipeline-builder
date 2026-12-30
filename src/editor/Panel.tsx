@@ -133,7 +133,7 @@ export function Panel({ graph, node, onChange, onSelect }: Props) {
           <Field label="Parameter name" value={node.param} hint="Given on the command line as --name <file>" onCommit={(param) => update({ ...node, param })} />
         </>
       )}
-      <button type="button" className="danger" onClick={() => { onChange(model.removeNode(graph, node.id)); onSelect(null) }}>Remove step</button>
+      <button type="button" className="danger" onClick={() => { onChange(model.removeNode(graph, catalogue, node.id)); onSelect(null) }}>Remove step</button>
     </section>
   )
 }

@@ -4,15 +4,21 @@ import { testRows, type TestSet } from './test.ts'
 
 const py = (s: string) => JSON.stringify(s) // a JSON string is also a valid Python string
 const variable = (id: string) => `IN_${id.toUpperCase()}`
-const prefixOf = (step: Step) => (step.perSample ? `{sample}${step.suffix}` : step.id)
+const prefixOf = (step: Step) => (step.units.length ? `${step.units.map((u) => `{${u}}`).join('.')}${step.suffix}` : step.id)
 
 const outputPath = (step: Step, template: string) => `results/${step.folder}/${template.replace('{prefix}', prefixOf(step))}`
 /** The samples a step runs on. */
 const samplesOf = (step: Step) => (step.columns.length ? `having(${step.columns.map((c) => py(c === 'reads' ? 'fastq_1' : c)).join(', ')})` : 'list(SAMPLES)')
 
-/** Python expression for the file(s) a source provides; `each` = over all samples. */
+/** The Python test for a branch of an IF. */
+const given = (s: { when?: Source['when'] }) => (s.when ?? []).map((c) => `${c.given ? '' : 'not '}GIVEN[${py(c.param)}]`).join(' and ')
+/** All items of a unit, as an argument of expand(). */
+const all = (unit: string, step: Step) => (unit === 'sample' ? `sample=${samplesOf(step)}` : `${unit}=ITEMS[${py(unit)}]`)
+
+/** Python expression for the file(s) a source provides; `each` = over all items. */
 function files(s: Source, plan: Plan, each: boolean): string[] {
   if (s.kind === 'reference') return [`config[${py(s.param)}]`]
+  if (s.kind === 'set') return [each ? `list(SETS[${py(s.set)}].values())` : `lambda w: SETS[${py(s.set)}][w.${s.set}]`]
   if (s.kind === 'sample') {
     const columns = s.column === 'reads' ? (plan.paired ? ['fastq_1', 'fastq_2'] : ['fastq_1']) : [s.column]
     return columns.map((c) => (each ? `[SAMPLES[s][${py(c)}] for s in having(${py(columns[0])})]` : `lambda w: SAMPLES[w.sample][${py(c)}]`))
@@ -20,7 +26,7 @@ function files(s: Source, plan: Plan, each: boolean): string[] {
   const step = plan.steps.find((x) => x.id === s.step)!
   return step.outputs.find((o) => o.id === s.output)!.names.map((n) => {
     const path = py(outputPath(step, n))
-    return each && step.perSample ? `expand(${path}, sample=${samplesOf(step)})` : path
+    return each && step.units.length ? `expand(${path}, ${step.units.map((u) => all(u, step)).join(', ')})` : path
   })
 }
 
@@ -35,9 +41,17 @@ function rule(step: Step, plan: Plan): string {
     return `"$p_${key}"`
   }
   const stage: string[] = []
+  // what a gathering input takes from one source: everything, or only the parts of the sample the rule runs on
+  const gathered = (s: Source, gather?: string) => files(s, plan, true).map((expr) => {
+    const own = gather === 'sample' && step.units.includes('sample')
+      ? `lambda w: ${expr.replace(/sample=(having\([^)]*\)|list\(SAMPLES\))/, 'sample=w.sample')}`
+      : expr
+    if (!s.when?.length) return own
+    return own.startsWith('lambda w: ') ? `lambda w: ${own.slice(10)} if ${given(s)} else []` : `${own} if ${given(s)} else []`
+  })
   for (const { input: i, sources } of step.inputs) {
     if (i.files === 'many') {
-      sources.forEach((s, k) => files(s, plan, true).forEach((expr, j) => input.push(`${i.id}_${k}_${j} = ${expr}`)))
+      sources.forEach((s, k) => gathered(s, i.gather).forEach((expr, j) => input.push(`${i.id}_${k}_${j} = ${expr}`)))
       const keys = sources.flatMap((s, k) => files(s, plan, true).map((_, j) => `{input.${i.id}_${k}_${j}:q}`))
       stage.push(`n=0; for f in ${keys.join(' ')}; do n=$((n+1)); mkdir -p "$work/in/${i.id}/$n"; ln -s "$(realpath "$f")" "$work/in/${i.id}/$n/"; done`)
       env.push(`${variable(i.id)}=in/${i.id}`)
@@ -47,6 +61,12 @@ function rule(step: Step, plan: Plan): string {
         if (found[k]) input.push(`${i.id}${k + 1} = ${found[k]}`)
         env.push(`${variable(i.id)}${k + 1}=${found[k] ? real(`${i.id}${k + 1}`) : ''}`)
       }
+    } else if (sources.length > 1) {
+      // the two branches of an IF meet here: the one that was taken provides the file
+      const path = (s: Source) => files(s, plan, false)[0]
+      const fill = (s: Source) => (path(s).startsWith('lambda w: ') ? path(s).slice(10) : path(s).startsWith('config') ? path(s) : `${path(s)}.format(**w)`)
+      input.push(`${i.id} = lambda w: ${sources.slice(0, -1).map((s) => `${fill(s)} if ${given(s)} else `).join('')}${fill(sources.at(-1)!)}`)
+      env.push(`${variable(i.id)}=${real(i.id)}`)
     } else {
       if (sources.length) input.push(`${i.id} = ${files(sources[0], plan, false)[0]}`)
       env.push(`${variable(i.id)}=${sources.length ? real(i.id) : ''}`)
@@ -57,25 +77,28 @@ function rule(step: Step, plan: Plan): string {
     return `${o.id}${o.names.length > 1 ? k + 1 : ''} = ${o.directory ? `directory(${path})` : path}`
   }))
   const produced = step.outputs.flatMap((o) => o.names.map((n) => n.replace('{prefix}', prefixOf(step))))
-  const work = `work/${step.id}${step.perSample ? '/{wildcards.sample}' : ''}`
+  const work = `work/${step.id}${step.units.map((u) => `/{wildcards.${u}}`).join('')}`
+  const filled = (text: string, quote = '') => step.units.reduce((t, u) => t.replaceAll(`{${u}}`, `{wildcards.${u}${quote}}`), text)
   const lines = [
     `work=${work}; rm -rf "$work"; mkdir -p "$work" results/${step.folder}`,
     ...stage,
     ...resolve,
     `script=$(realpath {params.script:q})`,
-    `(cd "$work" && env SAMPLE=${step.perSample ? '{wildcards.sample:q}' : ''} PREFIX=${step.perSample ? `{wildcards.sample:q}${step.suffix}` : step.id} THREADS={threads} MEMORY_MB={resources.mem_mb} ARGS={params.args:q} ${env.join(' ')} bash "$script")`,
+    `(cd "$work" && env SAMPLE=${step.perSample ? '{wildcards.sample:q}' : ''} PREFIX=${step.units.length ? filled(prefixOf(step), ':q') : step.id} THREADS={threads} MEMORY_MB={resources.mem_mb} ARGS={params.args:q} ${env.join(' ')} bash "$script")`,
     ...produced.map((n) => {
-      const file = n.replace('{sample}', '{wildcards.sample}')
+      const file = filled(n)
       return `rm -rf "results/${step.folder}/${file}"; mv "$work/${file}" results/${step.folder}/`
     }),
     // files that only some settings produce are kept if they are there
-    ...(step.tool.spec.extra_files ?? []).map((n) => `for f in "$work"/${n.replace('{prefix}', prefixOf(step).replace('{sample}', '{wildcards.sample}'))}; do [[ ! -e $f ]] || mv "$f" results/${step.folder}/; done`),
+    ...(step.tool.spec.extra_files ?? []).map((n) => `for f in "$work"/${n.replace('{prefix}', filled(prefixOf(step)))}; do [[ ! -e $f ]] || mv "$f" results/${step.folder}/; done`),
   ]
   const block = (title: string, items: string[]) => (items.length ? `    ${title}:\n${items.map((x) => `        ${x},`).join('\n')}\n` : '')
   return `rule ${step.id}:
 ${block('input', input)}${block('output', outputs)}    params:
         script = os.path.join(workflow.basedir, ${py(`tools/${spec.id}/run.sh`)}),
-        args = ${/\{[a-z_]+\}/.test(step.args) ? `${py(step.args)}.format(**PARAMS)` : py(step.args)},
+        args = ${step.loop
+    ? `lambda w: ${py(`${step.args} ${step.loop.flag} `.trimStart())} + w.${step.loop.id}`
+    : /\{[a-z_]+\}/.test(step.args) ? `${py(step.args)}.format(**PARAMS)` : py(step.args)},
     threads: ${spec.resources.threads}
     resources:
         mem_mb = ${spec.resources.memory_gb * 1000},
@@ -106,11 +129,11 @@ export function snakemake(plan: Plan, test?: TestSet, fetchEnvironment = ''): Re
   const targets = plan.steps.flatMap((step) => [
     ...step.outputs.flatMap((o) => o.names.map((n) => {
       const path = py(outputPath(step, n))
-      return step.perSample ? `expand(${path}, sample=${samplesOf(step)})` : path
+      return step.units.length ? `expand(${path}, ${step.units.map((u) => all(u, step)).join(', ')})` : path
     })),
     py(`results/pipeline_info/${step.id}.versions.tsv`),
-  ])
-  const required = [...(plan.columns.length ? ['input'] : []), ...plan.references.map((r) => r.param)]
+  ].map((target) => (step.when.length ? `*([${target}] if ${given(step)} else [])` : target)))
+  const required = [...(plan.columns.length ? ['input'] : []), ...plan.references.map((r) => r.param).filter((p) => !plan.optional.includes(p)), ...plan.sets.map((s) => s.param)]
   const many = plan.columns.length > 1
   const remote = plan.columns.length || plan.references.length
   const check = many
@@ -145,10 +168,12 @@ def local(path, folder, missing):
 ` : ''
   const settings = plan.params.length ? `PARAMS = {${plan.params.map((p) => `\n    ${py(p.name)}: str(config.get(${py(p.name)}, ${py(p.value)})),`).join('')}
 }
-${plan.params.map((p) => `if not re.fullmatch(${py(p.pattern)}, PARAMS[${py(p.name)}]):\n    raise WorkflowError(f"Invalid ${p.name}: {PARAMS[${py(p.name)}]!r}")\n`).join('')}PARAMS["chromosome"] = PARAMS["region"].split(":")[0]
-
+${plan.params.map((p) => `if not re.fullmatch(${py(p.pattern)}, PARAMS[${py(p.name)}]):\n    raise WorkflowError(f"Invalid ${p.name}: {PARAMS[${py(p.name)}]!r}")\n`).join('')}${plan.params.some((p) => p.name === 'region') ? 'PARAMS["chromosome"] = PARAMS["region"].split(":")[0]\n' : ''}
 ` : ''
-  const references = plan.references.map((r) => `config[${py(r.param)}] = local(config[${py(r.param)}], ${py(`reference/${r.param}`)}, ${py(`missing file: ${r.param}`)})\n`).join('')
+  const checked = (param: string) => `config[${py(param)}] = local(config[${py(param)}], ${py(`reference/${param}`)}, ${py(`missing file: ${param}`)})\n`
+  const tested = [...new Set(plan.steps.flatMap((s) => [...s.when, ...s.inputs.flatMap((i) => i.sources.flatMap((x) => x.when ?? []))].map((c) => c.param)))]
+  const references = plan.references.map((r) => (plan.optional.includes(r.param) ? `config[${py(r.param)}] = config.get(${py(r.param)}) or ""\nif config[${py(r.param)}]:\n    ${checked(r.param)}` : checked(r.param))).join('') +
+    (tested.length ? `GIVEN = {${tested.map((p) => `${py(p)}: bool(config.get(${py(p)}))`).join(', ')}}\n` : '')
   const sheet = plan.columns.length
     ? `SAMPLES = {}
 with open(config["input"], newline="") as handle:
@@ -172,6 +197,15 @@ def having(*columns):
 wildcard_constraints:
     sample = "|".join(re.escape(s) for s in SAMPLES),
 `
+  const items = [...plan.loops.map((id) => `ITEMS[${py(id)}] = PARAMS[${py(id)}].split(",")\n`),
+    ...plan.sets.map((s) => `SETS[${py(s.id)}] = {os.path.splitext(os.path.basename(f))[0]: f for f in sorted(glob.glob(config[${py(s.param)}]))}\nif not SETS[${py(s.id)}]:\n    raise WorkflowError(${py(`no file matches ${s.param}`)})\nITEMS[${py(s.id)}] = list(SETS[${py(s.id)}])\n`)]
+  const units = items.length ? `
+SETS, ITEMS = {}, {}
+${items.join('')}
+
+wildcard_constraints:
+${[...plan.loops, ...plan.sets.map((s) => s.id)].map((id) => `    ${id} = "|".join(re.escape(x) for x in ITEMS[${py(id)}]),`).join('\n')}
+` : ''
   const fetch = remote ? `rule fetch:
     output:
         "downloads/{file}",
@@ -184,10 +218,10 @@ wildcard_constraints:
         "curl -fsSL --retry 3 -o {output:q} {params.url:q}"
 
 ` : ''
-  const samples = `${downloads}${settings}${references}${sheet}${plan.columns.length || plan.fixedSamples.length ? having : ''}`
+  const samples = `${downloads}${settings}${references}${sheet}${plan.columns.length || plan.fixedSamples.length ? having : ''}${units}`
   const snakefile = `# ${plan.name} -- generated by the Biodatum pipeline builder
 import csv
-import os
+${plan.sets.length ? 'import glob\n' : ''}import os
 import re
 
 from snakemake.exceptions import WorkflowError
@@ -203,7 +237,7 @@ rule all:
 ${targets.map((t) => `        ${t},`).join('\n')}
 
 
-${fetch}${plan.steps.map((s) => rule(s, plan)).join('\n\n')}`
+${fetch}${plan.steps.map((s) => (s.when.length ? `if ${given(s)}:\n${rule(s, plan).split('\n').map((l) => (l ? `    ${l}` : l)).join('\n')}` : rule(s, plan))).join('\n\n')}`
   const run = ['snakemake --use-conda --cores 8', ...(required.length ? ['--config', ...required.map((k) => `${k}=${k === 'input' ? 'samplesheet.csv' : '<path>'}`)] : [])].join(' ')
   const testing = test ? `\n## Test on your machine\n\`\`\`\nsnakemake --use-conda --cores 4${test.columns.length || plan.references.length ? ' --configfile test/config.yaml' : ''}\n\`\`\`\nData: ${test.label}; Snakemake downloads it. A successful test means every step completed on this machine; it does not check the results.\n` : ''
   const files: Record<string, string> = { Snakefile: snakefile, 'README.md': readme(plan, 'Snakemake', run, testing) + '\n## Requirements\nSnakemake with conda 24.7.1 or later (tested with Snakemake 9.27.2). Conda can be installed in the Snakemake environment.\n' }

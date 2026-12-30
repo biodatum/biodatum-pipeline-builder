@@ -28,6 +28,9 @@ outputs:
 - id: global_txt
   type: report
   path: '{prefix}.mosdepth.global.dist.txt'
+per_item:
+  flag: --chrom
+  not_with: bed
 report_versions:
   mosdepth: mosdepth --version | sed 's/mosdepth //g'
 methods: Depth of coverage was calculated with mosdepth v{mosdepth}.

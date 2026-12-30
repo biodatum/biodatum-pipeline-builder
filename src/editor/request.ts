@@ -38,7 +38,11 @@ export function summary(graph: Graph, catalogue: Catalogue): string[] {
       if (n.type === 'samples') return `  ${n.id}: samplesheet (${n.columns.join(', ')})`
       if (n.type === 'reference') return `  ${n.id}: reference file (${n.dataType})`
       if (n.type === 'public') return `  ${n.id}: public reads (${n.dataset} ${n.region})`
-      return `  ${n.id}: ${n.module}${known[n.module]?.draft ? ' (missing tool)' : ''}${n.args ? `, extra arguments: ${n.args}` : ''}`
+      if (n.type === 'for') return `  ${n.id}: FOR each of ${n.items.join(', ')}`
+      if (n.type === 'if') return `  ${n.id}: IF a file is given`
+      if (n.type === 'product') return `  ${n.id}: × (every combination)`
+      if (n.type === 'files') return `  ${n.id}: set of files (${n.dataType})`
+      return `  ${n.id}${n.parent ? ` (inside ${n.parent})` : ''}: ${n.module}${known[n.module]?.draft ? ' (missing tool)' : ''}${n.args ? `, extra arguments: ${n.args}` : ''}`
     }),
     'connections:',
     ...graph.edges.map((e) => `  ${e.from} -> ${e.to}`),

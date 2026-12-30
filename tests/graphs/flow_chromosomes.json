@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "name": "flow_chromosomes",
+  "description": "Call variants once per chromosome and join the parts.",
+  "nodes": [
+    {
+      "id": "samples",
+      "type": "samples",
+      "columns": [
+        "reads"
+      ]
+    },
+    {
+      "id": "index",
+      "type": "reference",
+      "dataType": "bwa_index",
+      "param": "bwa_index"
+    },
+    {
+      "id": "fasta",
+      "type": "reference",
+      "dataType": "fasta",
+      "param": "fasta"
+    },
+    {
+      "id": "fai",
+      "type": "reference",
+      "dataType": "fai",
+      "param": "fai"
+    },
+    {
+      "id": "dict",
+      "type": "reference",
+      "dataType": "dict",
+      "param": "dict"
+    },
+    {
+      "id": "chrom",
+      "type": "for",
+      "items": [
+        "chr20",
+        "chr21"
+      ]
+    },
+    {
+      "id": "align",
+      "type": "module",
+      "module": "bwa_mem"
+    },
+    {
+      "id": "index_bam",
+      "type": "module",
+      "module": "samtools_index"
+    },
+    {
+      "id": "call",
+      "type": "module",
+      "module": "gatk4_haplotypecaller",
+      "parent": "chrom"
+    },
+    {
+      "id": "merge",
+      "type": "module",
+      "module": "bcftools_concat"
+    }
+  ],
+  "edges": [
+    {
+      "from": "samples.reads",
+      "to": "align.reads"
+    },
+    {
+      "from": "index.file",
+      "to": "align.index"
+    },
+    {
+      "from": "align.bam",
+      "to": "index_bam.bam"
+    },
+    {
+      "from": "align.bam",
+      "to": "call.bam"
+    },
+    {
+      "from": "index_bam.index",
+      "to": "call.bai"
+    },
+    {
+      "from": "fasta.file",
+      "to": "call.fasta"
+    },
+    {
+      "from": "fai.file",
+      "to": "call.fai"
+    },
+    {
+      "from": "dict.file",
+      "to": "call.dict"
+    },
+    {
+      "from": "call.vcf",
+      "to": "merge.vcfs"
+    }
+  ]
+}

@@ -417,8 +417,8 @@ function Editor() {
           onBeforeDelete={async () => {
             // the graph is the source of truth: apply the deletion there
             setGraph((g) => {
-              if (selected) return model.removeNode(g, selected)
-              if (selectedEdge) return model.disconnect(g, ...(selectedEdge.split('>') as [string, string]))
+              if (selected) return model.removeNode(g, catalogue, selected)
+              if (selectedEdge) return model.disconnect(g, catalogue, ...(selectedEdge.split('>') as [string, string]))
               return g
             })
             setSelected(null)

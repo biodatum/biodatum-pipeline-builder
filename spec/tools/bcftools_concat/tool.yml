@@ -1,0 +1,24 @@
+schema: 1
+id: bcftools_concat
+label: Merge VCF parts
+category: Variants
+summary: Join the VCF files of the parts of one sample (bcftools)
+resources:
+  threads: 2
+  memory_gb: 4
+inputs:
+- id: vcfs
+  accepts:
+  - vcf
+  files: many
+  gather: sample
+outputs:
+- id: vcf
+  type: vcf
+  path: '{prefix}.vcf.gz'
+- id: tbi
+  type: tbi
+  path: '{prefix}.vcf.gz.tbi'
+report_versions:
+  bcftools: bcftools --version | sed -n '1s/^bcftools //p'
+methods: The VCF files of the parts were joined and sorted with bcftools concat v{bcftools}.

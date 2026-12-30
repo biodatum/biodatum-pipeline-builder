@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "name": "flow_if",
+  "description": "Trim with a given adapter file, or without one, then align.",
+  "nodes": [
+    {
+      "id": "samples",
+      "type": "samples",
+      "columns": [
+        "reads"
+      ]
+    },
+    {
+      "id": "index",
+      "type": "reference",
+      "dataType": "bwa_index",
+      "param": "bwa_index"
+    },
+    {
+      "id": "adapters",
+      "type": "reference",
+      "dataType": "fasta",
+      "param": "adapters"
+    },
+    {
+      "id": "given",
+      "type": "if"
+    },
+    {
+      "id": "trim_given",
+      "type": "module",
+      "module": "fastp"
+    },
+    {
+      "id": "trim_default",
+      "type": "module",
+      "module": "fastp"
+    },
+    {
+      "id": "align",
+      "type": "module",
+      "module": "bwa_mem"
+    },
+    {
+      "id": "report",
+      "type": "module",
+      "module": "multiqc"
+    }
+  ],
+  "edges": [
+    {
+      "from": "samples.reads",
+      "to": "given.data"
+    },
+    {
+      "from": "adapters.file",
+      "to": "given.given"
+    },
+    {
+      "from": "given.yes",
+      "to": "trim_given.reads"
+    },
+    {
+      "from": "adapters.file",
+      "to": "trim_given.adapters"
+    },
+    {
+      "from": "given.no",
+      "to": "trim_default.reads"
+    },
+    {
+      "from": "trim_given.reads",
+      "to": "align.reads"
+    },
+    {
+      "from": "trim_default.reads",
+      "to": "align.reads"
+    },
+    {
+      "from": "index.file",
+      "to": "align.index"
+    },
+    {
+      "from": "trim_given.json",
+      "to": "report.reports"
+    },
+    {
+      "from": "trim_default.json",
+      "to": "report.reports"
+    }
+  ]
+}
