@@ -119,6 +119,15 @@ export type Catalogue = Record<string, ModuleSpec>
 /** Small public data sets for the generated `test` profile. */
 export interface TestData {
   source: string
-  sets: { id: string; label: string; samples: Record<string, string>[]; references: Record<string, string> }[]
+  sets: {
+    id: string
+    label: string
+    samples: Record<string, string>[]
+    references: Record<string, string>
+    /** Items of FOR boxes, by the id of the box. */
+    params?: Record<string, string>
+    /** Files of sets of files, by parameter name. */
+    sets?: Record<string, string[]>
+  }[]
 }
 

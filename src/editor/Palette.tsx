@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CogIcon } from './Icons.tsx'
-import { CATEGORIES, ITEMS, inOwnOrder, movedTo, search } from './items.ts'
+import { CATEGORIES, ITEMS, search } from './items.ts'
+import { inOwnOrder, movedTo } from './order.ts'
 
 export const DRAG = 'application/x-pipeline-node'
 const STORE = 'biodatum-pipeline-builder:collapsed'

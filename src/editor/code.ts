@@ -46,7 +46,8 @@ export function section(code: string, node: GraphNode): [number, number] | null 
   }
   if (node.type === 'public') return fetching(`// ${node.id}_`, `// ${node.id}_`)
   if (node.type === 'reference') {
-    const start = find((l) => l.startsWith(`if( !params.${node.param} )`))
+    // a file that may be left out has no check, only the line that opens it
+    const start = find((l) => l.startsWith(`if( !params.${node.param} )`) || l.startsWith(`ch_${node.param} = params.${node.param} ?`))
     return start < 0 ? null : [start, blockEnd(start)]
   }
   // the samplesheet: from its check to the last column channel, before the first step

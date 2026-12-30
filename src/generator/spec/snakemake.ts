@@ -198,7 +198,7 @@ wildcard_constraints:
     sample = "|".join(re.escape(s) for s in SAMPLES),
 `
   const items = [...plan.loops.map((id) => `ITEMS[${py(id)}] = PARAMS[${py(id)}].split(",")\n`),
-    ...plan.sets.map((s) => `SETS[${py(s.id)}] = {os.path.splitext(os.path.basename(f))[0]: f for f in sorted(glob.glob(config[${py(s.param)}]))}\nif not SETS[${py(s.id)}]:\n    raise WorkflowError(${py(`no file matches ${s.param}`)})\nITEMS[${py(s.id)}] = list(SETS[${py(s.id)}])\n`)]
+    ...plan.sets.map((s) => `found = config[${py(s.param)}]  # a pattern, or a list of files\nfound = [local(f, ${py(`set/${s.param}`)}, f"missing file: {f}") for f in found] if isinstance(found, list) else glob.glob(found)\nSETS[${py(s.id)}] = {os.path.splitext(os.path.basename(f))[0]: f for f in sorted(found)}\nif not SETS[${py(s.id)}]:\n    raise WorkflowError(${py(`no file matches ${s.param}`)})\nITEMS[${py(s.id)}] = list(SETS[${py(s.id)}])\n`)]
   const units = items.length ? `
 SETS, ITEMS = {}, {}
 ${items.join('')}
@@ -247,7 +247,8 @@ ${fetch}${plan.steps.map((s) => (s.when.length ? `if ${given(s)}:\n${rule(s, pla
   }
   if (remote) files['tools/fetch/environment.yml'] = fetchEnvironment
   if (test && (test.columns.length || plan.references.length)) {
-    const config = [...(test.columns.length ? ['input: test/samplesheet.csv'] : []), ...plan.references.map((r) => `${r.param}: ${test.references[r.param]}`)]
+    const config = [...(test.columns.length ? ['input: test/samplesheet.csv'] : []), ...plan.references.filter((r) => test.references[r.param]).map((r) => `${r.param}: ${test.references[r.param]}`),
+      ...Object.entries(test.params).map(([p, v]) => `${p}: ${v}`), ...Object.entries(test.sets).map(([p, v]) => `${p}: [${v.map((f) => `"${f}"`).join(', ')}]`)]
     files['test/config.yaml'] = config.join('\n') + '\n'
     if (test.columns.length) files['test/samplesheet.csv'] = testRows(test)
   }

@@ -259,7 +259,7 @@ includeConfig 'conf/modules.config'
 profiles {
 ${test ? `    // small public data: checks that the pipeline runs on this machine, not that its results are right
     test {
-${test.columns.length ? '        params.input      = "\${projectDir}/assets/test_samplesheet.csv"\n' : ''}${plan.references.map((r) => `        params.${r.param.padEnd(10)} = '${test.references[r.param]}'\n`).join('')}        params.max_cpus   = 4
+${test.columns.length ? '        params.input      = "\${projectDir}/assets/test_samplesheet.csv"\n' : ''}${plan.references.filter((r) => test.references[r.param]).map((r) => `        params.${r.param.padEnd(10)} = '${test.references[r.param]}'\n`).join('')}${Object.entries(test.params).map(([p, v]) => `        params.${p.padEnd(10)} = '${v}'\n`).join('')}${Object.entries(test.sets).map(([p, v]) => `        params.${p.padEnd(10)} = [${v.map((f) => `'${f}'`).join(', ')}]\n`).join('')}        params.max_cpus   = 4
         params.max_memory = '15.GB'
         process.resourceLimits = [ cpus: 4, memory: '15.GB' ]
     }

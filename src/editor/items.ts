@@ -30,19 +30,3 @@ export function search(query: string): Item[] {
   const rank = (i: Item) => (words.every((w) => i.label.toLowerCase().includes(w)) ? 0 : 1)
   return words.length ? found.sort((a, b) => rank(a) - rank(b)) : found
 }
-
-/** `list` in the order the user chose; what they never moved keeps its usual place after that. */
-export function inOwnOrder(list: Item[], order: string[] = []): Item[] {
-  const at = (i: Item) => (order.includes(i.what) ? order.indexOf(i.what) : order.length)
-  return [...list].sort((a, b) => at(a) - at(b))
-}
-
-/** The names of a category after `what` was moved to where `target` is. */
-export function movedTo(names: string[], what: string, target: string): string[] {
-  const from = names.indexOf(what)
-  const to = names.indexOf(target)
-  if (from < 0 || to < 0 || from === to) return names
-  const next = names.filter((n) => n !== what)
-  next.splice(to, 0, what)
-  return next
-}
