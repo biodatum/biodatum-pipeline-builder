@@ -24,7 +24,8 @@ First find out which mode you are in, and tell the user.
 ## Rules
 - A tool you write is code that runs on the user's computer and that nobody has reviewed. **Show `run.sh`, `environment.yml` and the
   version commands of `tool.yml`, and get the user's agreement before running them.**
-- Ask before creating environments or downloading more than a few hundred MB.
+- Ask before creating environments or downloading more than a few hundred MB. Say what to expect: the environments and test runs of a
+  small pipeline with alignment and variant calling took about 7 GB.
 - Test with public or synthetic data. Never put the user's data, sample names or local paths into tool files, graphs or pull requests.
 - Never invent a flag: take flags and defaults from the help of the pinned version.
 - Report what ran and what did not. A completed run does not show that the results are scientifically right.
@@ -39,11 +40,13 @@ Commands below run in that folder.
 
 ## 2. Plan
 Ask what is not clear: the question to answer, the input files, single or paired reads, organism and reference, the workflow manager.
-Run `node scripts/tools.ts`. List the steps and mark each as **available**, a **setting** of an available tool, or **missing**.
+Run `node scripts/tools.ts`, and look in `templates/` for a graph close to the request to start from. List the steps and mark each as **available**, a **setting** of an available tool, or **missing**.
 Agree the list with the user before writing anything.
 
 ## 3. Write the missing tools
-Read `spec/README.md`, `spec/tool.schema.json`, `DEVELOPMENT.md` section 2, and `spec/tools/fastp/` as the example. For each tool write
+Read `CONTRIBUTING.md` (the rules a tool is checked against, `test.json` included), `spec/README.md`, `spec/tool.schema.json`,
+`DEVELOPMENT.md` section 2 (contributions have no lock file) and `spec/tools/fastp/` as the example. `tests/tool.ts` needs `mamba` (or
+`CONDA=<conda folder>`) and a Linux that allows `unshare` without root. For each tool write
 `spec/tools/<id>/`:
 - `tool.yml`, `run.sh` (starts with `set -euo pipefail`, no network, no workflow-manager syntax), `environment.yml` (exact pins from
   `conda-forge` and `bioconda` only);
@@ -51,6 +54,7 @@ Read `spec/README.md`, `spec/tool.schema.json`, `DEVELOPMENT.md` section 2, and 
 If an nf-core module exists (MIT), use it as the source for pins, ports and the command, and say so in the pull request.
 Reuse the data types other tools already use (`reads`, `long_reads`, `bam`, `bai`, `fasta`, `vcf`, `report`, ...), or the steps cannot
 be connected.
+Name the input links in `run.sh` after `${PREFIX}` with the usual extension, so that reports carry the sample name.
 
 Show the files, get agreement, then test each tool: `node tests/tool.ts <id> <new folder>`. Fix until it passes.
 
@@ -62,9 +66,11 @@ Tools are named by their folder. `samples` nodes give the samplesheet columns, `
 ```
 node src/cli.ts nextflow ../pipeline/graph.json ../pipeline/project      # or snakemake
 ```
-Run it as its `README.md` says: the test profile if it has one, else a samplesheet you write for small public data.
-Read the logs, fix the tool or graph, generate into a new folder and run again. Then check that the outputs hold what they should
-(records, counts), not only that the files exist.
+Run it as its `README.md` says: the test profile if it has one, else a samplesheet you write for small public data. `--max_cpus` and
+`--max_memory` limit each step, not all steps running at once. For variant calling, `templates/public_variants.json` shows a `public`
+node (Genome in a Bottle, with benchmark variants), a better test than the general test reads; tell the user what the test data can show.
+Read the logs, fix the tool or graph, generate into a new folder and run again (expect the steps to be computed again). Then check that the outputs hold what they should
+(records, counts), not only that the files exist. A combined report needs one row per sample.
 
 ## 6. Show it
 ```
@@ -84,10 +90,14 @@ uploading the folder on GitHub's website. Never sign in or set them yourself.
 gh --version                                 # missing: https://cli.github.com
 gh auth status                               # not signed in: the user runs `gh auth login` themselves
 git config user.name; git config user.email  # empty: the user sets them; both become public
-gh repo view "$(gh api user -q .login)/biodatum-pipeline-builder" --json isFork    # fails: no fork yet
+gh repo view "$(gh api user -q .login)/biodatum-pipeline-builder" --json isFork    # an error only means: no fork yet
+shellcheck --version                         # missing: the script check is skipped here but runs on GitHub
+npm test
+gh pr list --repo biodatum/biodatum-pipeline-builder --state all --search <id>      # is the tool proposed already?
 ```
 Then tell the user, and wait for their agreement: a public copy (fork) of the repository will be created in their GitHub account if they
-have none, the branch is pushed to it, and a public pull request is opened under their name. Do not go on while a check fails.
+have none, the branch is pushed to it, and a public pull request is opened under their name. Do not go on while `gh`, the sign-in, the git name and email or `npm test` fail. A missing fork is
+expected: the fork step below creates it.
 Without a GitHub account nothing can be contributed this way: they can send the pipeline with **Request Workflow → via Email** in the
 builder instead.
 
