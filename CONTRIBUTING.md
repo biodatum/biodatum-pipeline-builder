@@ -39,4 +39,4 @@ node scripts/check-contribution.ts origin/contrib HEAD
 node tests/tool.ts <id> <new work directory>
 ```
 
-A new tool appears in the editor only after the maintainer has added its catalogue entry.
+A new tool appears in the editor when the maintainer releases it to `main`. Until then, a pipeline can show it as a draft tool.

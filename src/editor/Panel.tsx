@@ -36,6 +36,7 @@ export function Panel({ graph, node, onChange, onSelect }: Props) {
     return (
       <section>
         <h2>Pipeline</h2>
+        {graph.drafts?.length ? <p className="draft-note">Uses draft tools that are not released yet: {graph.drafts.map((d) => d.label).join(', ')}. You can view, change and share it, but not download it.</p> : null}
         <Field label="Name" value={graph.name} onCommit={(name) => onChange({ ...graph, name })} hint="Letters, digits, - and _" />
         <Field label="Description" value={graph.description ?? ''} onCommit={(description) => onChange({ ...graph, description })} />
         <p className="muted">Select a step to change it. Click a dot, then another, to connect them, or drag between them. Press Delete to remove a selected step or connection.</p>

@@ -123,7 +123,7 @@ function Editor() {
   const errors = useMemo(() => (graph.nodes.length ? validate(graph, catalogue).errors : ['Add an input (samplesheet or public reads) and some tools, or start from a workflow.']), [graph])
   const [chosen, setChosen] = useState<Manager>(() => { try { return localStorage.getItem(MANAGER_STORE) === 'snakemake' ? 'snakemake' : 'nextflow' } catch { return 'nextflow' } })
   useEffect(() => { try { localStorage.setItem(MANAGER_STORE, chosen) } catch { /* not saved */ } }, [chosen])
-  // Pipelines of converted tools are built by the generators reading spec/tools, which offer both managers.
+  // Projects are generated from spec/tools for both managers; there are none for a pipeline with draft tools.
   const spec = useMemo(() => {
     if (errors.length) return { reason: '' }
     const converted = toSpecGraph(graph, tools)
@@ -136,6 +136,8 @@ function Editor() {
     }
   }, [graph, errors])
   const manager: Manager = 'files' in spec ? chosen : 'nextflow'
+  // a valid pipeline that no code can be made from, e.g. one with draft tools
+  const blocked = 'reason' in spec ? spec.reason : ''
   const code = useMemo(() => {
     if (!preview || errors.length) return ''
     return 'files' in spec ? stripMarker(spec.files[manager][MAIN_FILE[manager]]) : ''
@@ -319,7 +321,8 @@ function Editor() {
         <a className="button request" href={requestUrl()} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request Workflow</a>
         <button type="button" className="how" onClick={() => setHelp(true)} title="What you need and what to type, before and after downloading">How to run</button>
         <DownloadMenu
-          disabled={errors.length > 0}
+          disabled={errors.length > 0 || !!blocked}
+          why={blocked ? `No download: ${blocked}` : undefined}
           onProject={() => {
             try { downloadProject(graph, manager); helpOnce() } catch (e) { setMessage(`Download failed: ${(e as Error).message}`) }
           }}
@@ -348,7 +351,7 @@ function Editor() {
         <div className="flow">
         <FloatingMenu>
           <select aria-label="Workflow manager" value={manager} onChange={(e) => setChosen(e.target.value as Manager)}
-            title={'reason' in spec && spec.reason ? `Snakemake is not available: ${spec.reason}` : 'Workflow manager of the downloaded project'}>
+            title={'reason' in spec && spec.reason ? `No download: ${spec.reason}` : 'Workflow manager of the downloaded project'}>
             <option value="nextflow">{MANAGERS.nextflow}</option>
             <option value="snakemake" disabled={!!('reason' in spec && spec.reason)}>{MANAGERS.snakemake}</option>
           </select>
@@ -425,7 +428,7 @@ function Editor() {
             <>
               <p className="ready">All connections are complete.</p>
               <p className="muted">{testedNote ?? 'Not tested: this exact combination of steps and settings has not been run.'}</p>
-              <p className="muted">{'files' in spec ? 'Available for Nextflow and Snakemake.' : `Snakemake is not available: ${spec.reason}.`}</p>
+              <p className="muted">{'files' in spec ? 'Available for Nextflow and Snakemake.' : `No download: ${spec.reason}.`}</p>
             </>
           )}
           <p className="muted">Matching data types does not make a pipeline scientifically sound: check the steps and settings. Your pipeline stays in this browser; nothing is uploaded.</p>

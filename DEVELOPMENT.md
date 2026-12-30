@@ -98,7 +98,7 @@ Tested with environments built from `environment.yml` (Nextflow 25.04.6 with mam
 
 Gaps:
 - "Trim and align" has no test (no public test set with a BWA index) and shows "Not tested".
-- The palette, settings and methods preview still read `catalogue/modules/`; a unit test checks that versions, settings and outputs agree.
+- Draft tools (described in a graph, see `schema/graph.schema.json`) can be drawn and shared but not downloaded.
 - Compared with its projects, the new ones have no `nextflow_schema.json`, `modules.json` or example samplesheet.
 - One read layout per pipeline: a samplesheet cannot mix single-end and paired samples, which the old projects allowed.
 - No lock files in `spec/`; no test checks `tool.yml` against the schema.
