@@ -277,7 +277,7 @@ ${test.columns.length ? '        params.input      = "\${projectDir}/assets/test
   const modulesConfig = `process {
 ${plan.steps.map((step) => [
     `    withName: '${alias(step, plan)}' {`,
-    ...(step.args ? [`        ext.args = ${argsOf(step)}`] : []),
+    ...(step.args || step.loop ? [`        ext.args = ${argsOf(step)}`] : []),
     ...(step.suffix ? [`        ext.prefix = { "\${meta.id}${step.suffix}" }`] : []),
     `        publishDir = [ path: { "\${params.outdir}/${step.folder}" }, mode: 'copy' ]`,
     '    }',
