@@ -57,6 +57,9 @@ outputs:
 - id: tbi
   type: tbi
   path: '{prefix}.vcf.gz.tbi'
+per_item:
+  flag: --intervals
+  not_with: intervals
 report_versions:
   gatk4-lite: gatk --version | sed -n '/GATK.*v/s/.*v//p'
 methods: SNVs and indels were called with GATK HaplotypeCaller v{gatk4-lite} (gatk4-lite) against [reference name and version].

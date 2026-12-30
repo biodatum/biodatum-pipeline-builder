@@ -29,12 +29,19 @@ First find out which mode you are in, and tell the user.
 - Test with public or synthetic data. Never put the user's data, sample names or local paths into tool files, graphs or pull requests.
 - Never invent a flag: take flags and defaults from the help of the pinned version.
 - Report what ran and what did not. A completed run does not show that the results are scientifically right.
-- **Some requests cannot be drawn.** A diagram connects steps that each run once per sample (a combined report takes all samples). It
-  cannot say "once per chromosome or interval, then merge", "repeat until good enough", "only if a file is given" or "every panel against
-  every sample". If the request needs this, say so before building, in either mode. Offer a simpler version that can be drawn, saying what
-  it leaves out, or a request through **Request Workflow** that describes the missing part in the description. Never present a diagram that
-  silently drops it, and do not hide a loop or a condition inside a tool's `run.sh`. If the user wants a hand-written pipeline instead, say
-  that it is not from the builder, and that the builder cannot show or contribute it.
+- **Loops, branches and combinations** have their own nodes in a graph (see below). "Repeat until good enough" and conditions on results
+  cannot be drawn: say so before building, offer a simpler version and what it leaves out, or a request through **Request Workflow** that
+  describes the missing part. Never present a diagram that silently drops it, and do not hide a loop or a condition inside a `run.sh`.
+
+## Loops, branches and combinations
+| Need | Nodes | Connections |
+|---|---|---|
+| Once per chromosome or interval | `{"id": "chrom", "type": "for", "items": ["chr20", "chr21"]}`, and `"parent": "chrom"` on the steps inside | A result leaving the box goes to an input that takes many files, such as `bcftools_concat.vcfs` |
+| Only if a file is given | `{"id": "given", "type": "if"}` | A reference node into `given.given`, the data into `given.data`; read from `given.yes` and/or `given.no`. Both branches may end in the same input |
+| Every item with every item | `{"id": "every", "type": "product"}` and often `{"id": "panels", "type": "files", "dataType": "bed", "param": "panels"}` | The two sides into `every.a` and `every.b`, then read from `every.a` and `every.b` |
+
+A step inside a box must take a result from inside the box or be a tool that the tool list marks `per item`. Examples:
+`tests/graphs/flow_*.json` in the builder repository. These are new and have only been checked with stub runs: say so.
 
 ## 1. Get the builder
 Use `$BUILDER_DIR` if it is set; otherwise, in a new working folder:
@@ -129,7 +136,7 @@ its tools exist, or press **Request Workflow** to ask for it if some are missing
 1. Ask what is not clear: the question to answer, the input files, single or paired reads, organism and reference.
 2. Read the current tool list (see above; `TOOLS.md` if it cannot be fetched). **It is the only source of tool names, inputs, outputs and settings: never guess one.** List the steps and mark each
    as available, a setting of an available tool, or missing. Agree the list with the user.
-3. Write the graph following `graph.schema.json` (`example.graph.json` shows one). Connect an output only to an input that accepts its
+3. Write the graph following `graph.schema.json` (`example.graph.json` shows one; see "Loops, branches and combinations" above). Connect an output only to an input that accepts its
    type. Every input without `?` must be connected. Leave `layout` out.
 4. For each missing tool, add a **draft** to the graph's `drafts`: ports and a one-line summary that names the tool and what it should
    do. A draft step has no `options`, `args` or `useDefaults`. Do not write scripts for it: none can be tested here, and the maintainer

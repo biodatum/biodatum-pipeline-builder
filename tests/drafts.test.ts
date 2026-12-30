@@ -25,7 +25,7 @@ test('a graph with a draft tool is valid and opens in the editor', () => {
   assert.equal(opened.drafts?.[0].id, 'mytool')
   assert.equal(opened.edges.length, 1)
   assert.equal(withDrafts(catalogue, opened).mytool.draft, true)
-  assert.equal(model.removeNode(opened, 'mine').drafts?.length, 0)
+  assert.equal(model.removeNode(opened, catalogue, 'mine').drafts?.length, 0)
 })
 
 test('no code is made from a draft tool', () => {

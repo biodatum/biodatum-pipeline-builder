@@ -84,6 +84,7 @@ ${spec.outputs.map((o) => `  - ${o.id}: { type: ${o.type} }`).join('\n')}
 function channel(s: Source, plan: Plan): string {
   if (s.kind === 'sample') return `ch_${s.column}`
   if (s.kind === 'reference') return `ch_${s.param}`
+  if (s.kind === 'set') return `ch_${s.set}`
   const step = plan.steps.find((x) => x.id === s.step)!
   return `${alias(step, plan)}.out.${s.output}`
 }
@@ -92,7 +93,63 @@ function channel(s: Source, plan: Plan): string {
 const alias = (step: Step, plan: Plan) =>
   plan.steps.filter((s) => s.tool === step.tool).length > 1 ? `${processName(step.tool)}_${step.id.toUpperCase()}` : processName(step.tool)
 
+/** Steps that a FOR, a × or an IF touches are wired by key; all others as before. */
+const flows = (step: Step) => step.when.length > 0 || step.units.some((u) => u !== 'sample') ||
+  step.inputs.some((i) => i.sources.some((s) => s.when?.length) || (i.input.gather === 'sample' && i.sources.length > 0))
+
+/** A channel that is empty unless the file of its branch was, or was not, given. */
+const branch = (expr: string, s: Source) => (s.when?.length
+  ? `(${s.when.map((c) => `${c.given ? '' : '!'}params.${c.param}`).join(' && ')} ? ${expr} : channel.empty())`
+  : expr)
+
+const unitsOf = (s: Source, plan: Plan) =>
+  s.kind === 'sample' ? ['sample'] : s.kind === 'set' ? [s.set] : s.kind === 'step' ? plan.steps.find((x) => x.id === s.step)!.units : []
+
+/** [ what it is one of, file ] for a source. */
+function keyed(s: Source, plan: Plan): string {
+  const units = unitsOf(s, plan)
+  const key = units.map((u) => `${u}: ${u === 'sample' ? 'meta.sample ?: meta.id' : `meta.${u}`}`).join(', ')
+  if (s.kind === 'set') return branch(`${channel(s, plan)}.map { file -> [ [ ${s.set}: file.baseName ], file ] }`, s)
+  if (s.kind === 'reference') return branch(`${channel(s, plan)}.map { file -> [ [:], file ] }`, s)
+  return branch(`${channel(s, plan)}.map { meta, file -> [ [${key ? ` ${key} ` : ':'}], file ] }`, s)
+}
+
+function flowCall(step: Step, plan: Plan): string {
+  const before: string[] = []
+  const parts: { id: string; units: string[]; expr: string }[] = []
+  const mixed = (sources: Source[]) => (sources.length === 1 ? keyed(sources[0], plan)
+    : `channel.empty()\n    .mix(\n        ${sources.map((s) => keyed(s, plan)).join(',\n        ')}\n    )`)
+  for (const { input, sources } of step.inputs) {
+    if (!sources.length) continue
+    const name = `files_${step.id}_${input.id}`
+    const units = [...new Set(sources.flatMap((s) => unitsOf(s, plan)))]
+    if (input.files !== 'many') parts.push({ id: input.id, units, expr: mixed(sources) })
+    else if (input.gather === 'sample') {
+      before.push(`${name} = ${mixed(sources)}\n    .map { key, file -> [ key.subMap(['sample']), file ] }\n    .groupTuple()\n    .map { key, files -> [ key, files.flatten() ] }`)
+      parts.push({ id: input.id, units: units.includes('sample') ? ['sample'] : [], expr: name })
+    } else {
+      before.push(`${name} = ${mixed(sources)}\n    .map { key, file -> file }\n    .flatten()\n    .collect()\n    .map { files -> [ [:], files ] }`)
+      parts.push({ id: input.id, units: [], expr: name })
+    }
+  }
+  if (step.loop) parts.push({ id: '', units: [step.loop.id], expr: `channel.fromList(params.${step.loop.id}.toString().tokenize(',')).map { item -> [ [ ${step.loop.id}: item ], null ] }` })
+  // one channel of [ key, [ files ] ], put together on what two inputs have in common
+  let expr = `${parts[0].expr}\n    .map { key, file -> [ key, [ file ] ] }`
+  let have = parts[0].units
+  for (const part of parts.slice(1)) {
+    const shared = `[${have.filter((u) => part.units.includes(u)).map((u) => `'${u}'`).join(', ')}]`
+    expr += `\n    .map { key, files -> [ key.subMap(${shared}), key, files ] }\n    .combine(${part.expr.replaceAll('\n', '\n    ')}\n        .map { key, file -> [ key.subMap(${shared}), key, [ file ] ] }, by: 0)\n    .map { common, one, files, other, file -> [ one + other, files + file ] }`
+    have = [...new Set([...have, ...part.units])]
+  }
+  const names = parts.map((p) => p.id)
+  const meta = step.units.length ? `key + [ id: [ ${step.units.map((u) => `key.${u}`).join(', ')} ].join('.') ]` : `[ id: '${step.id}' ]`
+  const tuple = step.inputs.map(({ input }) => (names.includes(input.id) ? `files[${names.indexOf(input.id)}]` : '[]')).join(', ')
+  expr += `\n    .map { key, files -> [ ${meta}, ${tuple} ] }`
+  return [`// ${step.id}: ${step.tool.spec.id}`, ...before, `in_${step.id} = ${expr}`, `${alias(step, plan)}(in_${step.id})`].join('\n')
+}
+
 function call(step: Step, plan: Plan): string {
+  if (step.inputs.some((i) => i.sources.length) && flows(step)) return flowCall(step, plan)
   if (!step.inputs.length) {
     const meta = step.perSample ? `channel.of([ id: '${plan.fixedSamples[0]}' ])` : `channel.value([ id: '${step.id}' ])`
     return `// ${step.id}: ${step.tool.spec.id}\n${alias(step, plan)}(${meta})`
@@ -129,15 +186,20 @@ function call(step: Step, plan: Plan): string {
 }
 
 /** The arguments of a step; values the user can change at start are filled in then. */
-const argsOf = (step: Step) => (/\{(region|chromosome|keep_fraction)\}/.test(step.args)
+const argsOf = (step: Step) => (step.loop
+  ? `{ "${step.args.replace(/[\\"$]/g, '\\$&')} ${step.loop.flag} \${meta.${step.loop.id}}".trim() }`
+  : /\{(region|chromosome|keep_fraction)\}/.test(step.args)
   ? `{ "${step.args.replace('{chromosome}', "${params.region.tokenize(':')[0]}").replace('{region}', '${params.region}').replace('{keep_fraction}', '${params.keep_fraction}')}" }`
   : quote(step.args))
 
 export function nextflow(plan: Plan, test?: TestSet): Record<string, string> {
   const setup: string[] = plan.params.map((p) =>
     `if( !(params.${p.name}.toString() ==~ /${p.pattern.replaceAll('/', '\\/')}/) ) { error "Invalid --${p.name}: '\${params.${p.name}}'" }`)
-  setup.push(...plan.references.map((r) =>
-    `if( !params.${r.param} ) { error "Please provide --${r.param}" }\nch_${r.param} = channel.value(file(params.${r.param}, checkIfExists: true))`))
+  setup.push(...plan.references.map((r) => (plan.optional.includes(r.param)
+    ? `ch_${r.param} = params.${r.param} ? channel.value(file(params.${r.param}, checkIfExists: true)) : channel.empty()`
+    : `if( !params.${r.param} ) { error "Please provide --${r.param}" }\nch_${r.param} = channel.value(file(params.${r.param}, checkIfExists: true))`)))
+  setup.push(...plan.sets.map((s) =>
+    `if( !params.${s.param} ) { error "Please provide --${s.param} '<pattern>'" }\nch_${s.id} = channel.fromPath(params.${s.param}, checkIfExists: true)`))
   if (plan.columns.length) {
     setup.push(`if( !params.input ) { error "Please provide --input <samplesheet.csv>" }
 def seen = [] as Set
@@ -184,7 +246,7 @@ channel.topic('versions')
 nextflow.enable.moduleBinaries = true
 
 params {
-${indent([...(plan.columns.length ? ['input      = null'] : []), ...plan.references.map((r) => `${r.param.padEnd(10)} = null`), "outdir     = 'results'", ...plan.params.map((p) => `${p.name.padEnd(10)} = '${p.value}'`), 'max_cpus   = 8', "max_memory = '30.GB'"].join('\n'), 4)}
+${indent([...(plan.columns.length ? ['input      = null'] : []), ...plan.references.map((r) => `${r.param.padEnd(10)} = null`), ...plan.sets.map((s) => `${s.param.padEnd(10)} = null`), "outdir     = 'results'", ...plan.params.map((p) => `${p.name.padEnd(10)} = '${p.value}'`), 'max_cpus   = 8', "max_memory = '30.GB'"].join('\n'), 4)}
 }
 
 process {
@@ -215,14 +277,14 @@ ${test.columns.length ? '        params.input      = "\${projectDir}/assets/test
   const modulesConfig = `process {
 ${plan.steps.map((step) => [
     `    withName: '${alias(step, plan)}' {`,
-    ...(step.args ? [`        ext.args = ${argsOf(step)}`] : []),
+    ...(step.args || step.loop ? [`        ext.args = ${argsOf(step)}`] : []),
     ...(step.suffix ? [`        ext.prefix = { "\${meta.id}${step.suffix}" }`] : []),
     `        publishDir = [ path: { "\${params.outdir}/${step.folder}" }, mode: 'copy' ]`,
     '    }',
   ].join('\n')).join('\n')}
 }
 `
-  const run = ['nextflow run main.nf -profile conda', ...(plan.columns.length ? ['--input samplesheet.csv'] : []), ...plan.references.map((r) => `--${r.param} <path>`)].join(' ')
+  const run = ['nextflow run main.nf -profile conda', ...(plan.columns.length ? ['--input samplesheet.csv'] : []), ...plan.references.filter((r) => !plan.optional.includes(r.param)).map((r) => `--${r.param} <path>`), ...plan.sets.map((s) => `--${s.param} '<pattern>'`)].join(' ')
   const testing = test ? `\n## Test on your machine\n\`\`\`\nexport MAMBA_ALWAYS_YES=true\nnextflow run main.nf -profile test,mamba\n\`\`\`\n(or \`-profile test,conda\`). Data: ${test.label}; Nextflow downloads it. A successful test means every task completed on this machine; it does not check the results.\n` : ''
   const files: Record<string, string> = {
     'main.nf': `#!/usr/bin/env nextflow\n// ${plan.name} -- generated by the Biodatum pipeline builder\n\n${includes.join('\n')}\n\nworkflow {\n${indent(body, 4)}\n}\n`,

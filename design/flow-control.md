@@ -1,6 +1,6 @@
 # Design note: FOR, IF / ELSE and the Cartesian product
 
-2026-12-30, proposal. Nothing here is implemented, and the code snippets have not been run.
+2026-12-30. Implemented the same day, checked with stub runs only. Not implemented: IF on a file per sample, a list for FOR read from a file.
 
 ## Why
 A diagram today connects steps that each run once per sample, or once over everything (a step with a `many` input, such as MultiQC).

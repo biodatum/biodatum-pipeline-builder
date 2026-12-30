@@ -36,6 +36,7 @@ const resultOf = (step: Step, name: string) => `"$OUT/${step.folder}/${name.repl
 
 /** The files a source provides. */
 function filesOf(source: Source, planned: Plan): string[] {
+  if (source.kind === 'set') return [`"$${source.set.toUpperCase()}"`]
   if (source.kind === 'reference') return [`"$${source.param.toUpperCase()}"`]
   if (source.kind === 'sample') {
     const name = COLUMN_FILES[source.column]
@@ -73,7 +74,10 @@ function variablesOf(step: Step, planned: Plan): [string, string][] {
 function planOf(graph: Graph, tools: Tools): Plan {
   const converted = toSpecGraph(graph, tools)
   if ('reason' in converted) throw new Error(converted.reason)
-  return plan(converted.graph, tools, true)
+  const planned = plan(converted.graph, tools, true)
+  if (planned.optional.length || planned.steps.some((s) => s.when.length || s.units.some((u) => u !== 'sample')))
+    throw new Error('A single script has no loops or branches: use the Nextflow or Snakemake project.')
+  return planned
 }
 
 const commandsIn = (planned: Plan, graph: Graph): StepCommand[] => {
@@ -95,7 +99,7 @@ export function commandsOf(graph: Graph, tools: Tools): StepCommand[] {
 export function commandText({ step, env }: StepCommand): string {
   const body = step.tool.script.replace(/^#!.*\n/, '').replace(/^set -euo pipefail\n/m, '')
   const many = step.inputs.filter((i) => i.input.files === 'many')
-  const linked = many.flatMap(({ input, sources }) => [`# in/${input.id} holds: ${sources.length ? sources.map((s) => (s.kind === 'step' ? `${s.step}.${s.output}` : s.kind === 'sample' ? s.column : s.param)).join(', ') : 'nothing yet'}`])
+  const linked = many.flatMap(({ input, sources }) => [`# in/${input.id} holds: ${sources.length ? sources.map((s) => (s.kind === 'step' ? `${s.step}.${s.output}` : s.kind === 'sample' ? s.column : s.kind === 'set' ? s.set : s.param)).join(', ') : 'nothing yet'}`])
   const versions = Object.entries(step.tool.versions).map(([tool, version]) => `${tool} ${version}`).join(', ')
   return [`# ${step.tool.spec.id}: ${versions}`, ...env.filter(([, value]) => value !== '"$SAMPLE"').map(([name, value]) => `${name}=${value}`), ...linked, '', body.trim()].join('\n')
 }

@@ -200,3 +200,17 @@ dialog.help .close { float: right; }
 .draft-badge { font-size: 0.7rem; border: 1px dashed currentColor; border-radius: 4px; padding: 0 0.3rem; opacity: 0.8; }
 .draft-note { border: 1px dashed currentColor; border-radius: 6px; padding: 0.5rem; }
 dialog.help pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 45vh; overflow-y: auto; }
+
+/* flow control is grey, to tell it apart from tools and inputs */
+.loop { width: 100%; height: 100%; border: 2px dashed #94a3b8; border-radius: 14px; background: rgb(148 163 184 / 12%); }
+.loop header { display: flex; justify-content: space-between; gap: 0.8rem; padding: 0.35rem 0.75rem; font-size: 0.8rem; }
+.loop header span { color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.loop.selected, .product.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.loop.has-problem, .product.has-problem { border-color: var(--danger); }
+.step-if { background: #f1f5f9; border-color: #94a3b8; }
+.step-if header, .step-for header { background: #e2e8f0; }
+.product { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 120px; min-height: 120px; border: 2px solid #94a3b8; border-radius: 50%; background: #f1f5f9; }
+.product b { font-size: 1.8rem; line-height: 1; color: #475569; }
+.product > div { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.product .port-in { grid-column: 1; }
+.product .port-out { grid-column: 2; }

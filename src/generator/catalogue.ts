@@ -4,7 +4,7 @@ import type { Tools } from './spec/plan.ts'
 
 const entry = (spec: { id: string; label: string; category: string; summary: string; inputs: ToolInput[]; outputs: ToolOutput[] }) => ({
   id: spec.id, label: spec.label, category: spec.category, summary: spec.summary,
-  args: [{ tuple: spec.inputs.map((i) => ({ port: i.id, accepts: i.accepts, optional: i.optional, collect: i.files === 'many' })) }],
+  args: [{ tuple: spec.inputs.map((i) => ({ port: i.id, accepts: i.accepts, optional: i.optional, collect: i.files === 'many', gather: i.gather })) }],
   outputs: Object.fromEntries(spec.outputs.map((o) => [o.id, o.type])),
 })
 
@@ -14,6 +14,7 @@ export function asCatalogue(tools: Tools): Catalogue {
     ...entry(spec),
     userArgs: true,
     options: spec.options,
+    perItem: !!spec.per_item,
     inputSays: Object.fromEntries(spec.inputs.filter((i) => i.says).map((i) => [i.id, i.says!])),
     version: versions[Object.keys(spec.report_versions)[0]] ?? '',
     methods: spec.methods.replace(/\{([a-z][a-z0-9_-]*)\}/g, (all, tool) => versions[tool] ?? all),

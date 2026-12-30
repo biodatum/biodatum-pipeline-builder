@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "name": "flow_product",
+  "description": "Coverage of every sample over every region file.",
+  "nodes": [
+    {
+      "id": "samples",
+      "type": "samples",
+      "columns": [
+        "reads"
+      ]
+    },
+    {
+      "id": "index",
+      "type": "reference",
+      "dataType": "bwa_index",
+      "param": "bwa_index"
+    },
+    {
+      "id": "panels",
+      "type": "files",
+      "dataType": "bed",
+      "param": "panels"
+    },
+    {
+      "id": "every",
+      "type": "product"
+    },
+    {
+      "id": "align",
+      "type": "module",
+      "module": "bwa_mem"
+    },
+    {
+      "id": "index_bam",
+      "type": "module",
+      "module": "samtools_index"
+    },
+    {
+      "id": "depth",
+      "type": "module",
+      "module": "mosdepth"
+    },
+    {
+      "id": "report",
+      "type": "module",
+      "module": "multiqc"
+    }
+  ],
+  "edges": [
+    {
+      "from": "samples.reads",
+      "to": "align.reads"
+    },
+    {
+      "from": "index.file",
+      "to": "align.index"
+    },
+    {
+      "from": "align.bam",
+      "to": "index_bam.bam"
+    },
+    {
+      "from": "align.bam",
+      "to": "every.a"
+    },
+    {
+      "from": "panels.file",
+      "to": "every.b"
+    },
+    {
+      "from": "every.a",
+      "to": "depth.bam"
+    },
+    {
+      "from": "index_bam.index",
+      "to": "depth.bai"
+    },
+    {
+      "from": "every.b",
+      "to": "depth.bed"
+    },
+    {
+      "from": "depth.summary_txt",
+      "to": "report.reports"
+    }
+  ]
+}

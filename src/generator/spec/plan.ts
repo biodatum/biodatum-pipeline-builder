@@ -4,6 +4,7 @@ import { DATASETS, REGION, SEED } from '../public.ts'
 import { asCatalogue } from '../catalogue.ts'
 import type { Column, Graph, GraphNode, OptionSpec, ToolInput, ToolOutput } from '../types.ts'
 import { validate, type Connection } from '../validate.ts'
+import { common, unique, type Condition } from '../flow.ts'
 import { testedSection } from '../versions.ts'
 
 export interface ToolSpec {
@@ -19,6 +20,8 @@ export interface ToolSpec {
   methods: string
   extra_files?: string[]
   options?: OptionSpec[]
+  /** How the tool is restricted to one item of a FOR box: this flag is added, followed by the item. */
+  per_item?: { flag: string; not_with?: string }
 }
 
 /** A tool folder of spec/tools: the definition and the two files that are copied unchanged. */
@@ -31,16 +34,25 @@ export interface Tool {
 }
 export type Tools = Record<string, Tool>
 
-export type Source =
+/** `when`: the branch of IF nodes this input comes through; it is empty otherwise. */
+export type Source = (
   | { kind: 'sample'; column: Column }
   | { kind: 'reference'; param: string }
+  | { kind: 'set'; set: string }
   | { kind: 'step'; step: string; output: string }
+) & { when?: Condition[] }
 
 export interface Step {
   id: string
   tool: Tool
   /** Run once per sample, or once over everything. */
   perSample: boolean
+  /** What the step runs once for: "sample" and the ids of FOR boxes and file sets; empty = once. */
+  units: string[]
+  /** All of these must hold for the step to run. */
+  when: Condition[]
+  /** Set for a step inside a FOR box that is restricted to the item by a flag. */
+  loop?: { id: string; flag: string }
   inputs: { input: ToolInput; sources: Source[] }[]
   /** Settings and extra arguments, the content of $ARGS. May hold {region}, {chromosome} and {keep_fraction}. */
   args: string
@@ -66,6 +78,12 @@ export interface Plan {
   params: { name: string; value: string; pattern: string }[]
   /** Samples that do not come from a samplesheet (public data). */
   fixedSamples: string[]
+  /** FOR boxes, with the parameter of the same name that lists their items. */
+  loops: string[]
+  /** Sets of files: each file matching the pattern of `param` is one item. */
+  sets: { id: string; param: string; dataType: string }[]
+  /** Reference files that may be left out, which decides a branch of an IF. */
+  optional: string[]
   steps: Step[]
   methods: string
 }
@@ -73,7 +91,7 @@ export interface Plan {
 /** `partial` also accepts a pipeline that is still being built (inputs not connected), to show its commands. */
 export function plan(graph: Graph, tools: Tools, partial = false): Plan {
   const catalogue = asCatalogue(tools)
-  const { errors, order, connections } = validate(graph, catalogue)
+  const { errors, order, connections, units, conditions } = validate(graph, catalogue)
   const fatal = partial ? errors.filter((e) => !/ is not connected$|^the pipeline has no modules$/.test(e)) : errors
   if (fatal.length) throw new Error(`invalid graph:\n  ${fatal.join('\n  ')}`)
   const draft = order.find((n) => !Object.hasOwn(tools, n.module))
@@ -86,13 +104,17 @@ export function plan(graph: Graph, tools: Tools, partial = false): Plan {
   const uses = new Map<string, number>()
   for (const n of order) uses.set(n.module, (uses.get(n.module) ?? 0) + 1)
 
-  const source = (from: Connection['from']): Source => {
+  const source = ({ from, conditions: branch }: Connection): Source => {
     const node: GraphNode = from.node
-    if (node.type === 'samples') return { kind: 'sample', column: from.output as Column }
-    if (node.type === 'reference') return { kind: 'reference', param: node.param }
-    if (node.type === 'public') return { kind: 'step', step: `${node.id}_${from.output}`, output: from.output }
-    return { kind: 'step', step: node.id, output: from.output }
+    const when = unique([...branch, ...(conditions[node.id] ?? [])])
+    const found: Source = node.type === 'samples' ? { kind: 'sample', column: from.output as Column }
+      : node.type === 'reference' ? { kind: 'reference', param: node.param }
+      : node.type === 'files' ? { kind: 'set', set: node.id }
+      : node.type === 'public' ? { kind: 'step', step: `${node.id}_${from.output}`, output: from.output }
+      : { kind: 'step', step: node.id, output: from.output }
+    return when.length ? { ...found, when } : found
   }
+  const sets = graph.nodes.filter((n) => n.type === 'files').map((n) => ({ id: n.id, param: n.param, dataType: n.dataType }))
 
   const steps: Step[] = []
   const outputType = (s: { step: string; output: string }) =>
@@ -111,7 +133,7 @@ export function plan(graph: Graph, tools: Tools, partial = false): Plan {
     ] as const) {
       const tool = tools[toolId]
       steps.push({
-        id: `${fetched.id}_${name}`, tool, perSample, inputs: [], args, folder: fetched.id, columns: [], paired, suffix: '',
+        id: `${fetched.id}_${name}`, tool, perSample, units: perSample ? ['sample'] : [], when: [], inputs: [], args, folder: fetched.id, columns: [], paired, suffix: '',
         outputs: tool.spec.outputs.map((o) => ({ id: o.id, names: o.path ? [o.path] : o.paired!, directory: false })),
       })
       methods.push(catalogue[toolId].methods)
@@ -121,12 +143,16 @@ export function plan(graph: Graph, tools: Tools, partial = false): Plan {
     const tool = tools[node.module]
     const inputs = tool.spec.inputs.map((input) => ({
       input,
-      sources: connections.filter((c) => c.to.node.id === node.id && c.to.port === input.id).map((c) => source(c.from)),
+      sources: connections.filter((c) => c.to.node.id === node.id && c.to.port === input.id).map(source),
     }))
-    const perSample = inputs.some(({ input, sources }) => input.files !== 'many' &&
-      sources.some((s) => s.kind === 'sample' || (s.kind === 'step' && steps.find((x) => x.id === s.step)!.perSample))) ||
-      // a step still waiting for its input is shown as one that runs on a sample
-      (partial && inputs.some(({ input, sources }) => !input.optional && input.files !== 'many' && !sources.length))
+    // a step still waiting for its input is shown as one that runs on a sample
+    const waiting = partial && inputs.some(({ input, sources }) => !input.optional && input.files !== 'many' && !sources.length)
+    const runs = waiting && !units[node.id].includes('sample') ? ['sample', ...units[node.id]] : units[node.id]
+    const perSample = runs.includes('sample')
+    const perItem = tool.spec.per_item
+    const loop = node.parent && perItem ? { id: node.parent, flag: perItem.flag } : undefined
+    if (loop && perItem!.not_with && inputs.some((i) => i.input.id === perItem!.not_with && i.sources.length))
+      throw new Error(`${node.id}: inside a FOR box ${perItem!.not_with} cannot be connected, because the box sets ${perItem!.flag}`)
     const needed = perSample ? inputs.filter(({ input }) => input.files !== 'many').flatMap(({ sources }) =>
       sources.flatMap((s) => (s.kind === 'sample' ? [s.column] : s.kind === 'step' ? steps.find((x) => x.id === s.step)!.columns : []))) : []
     // long reads are one file, so a step reading them names its outputs as for single reads
@@ -137,6 +163,9 @@ export function plan(graph: Graph, tools: Tools, partial = false): Plan {
       id: node.id,
       tool,
       perSample,
+      units: runs,
+      when: conditions[node.id],
+      loop,
       inputs,
       args: argumentsOf(catalogue[node.module], node),
       folder: node.id,
@@ -146,11 +175,26 @@ export function plan(graph: Graph, tools: Tools, partial = false): Plan {
       outputs: tool.spec.outputs.map((o) => ({ id: o.id, names: o.path ? [o.path] : (stepPaired ? o.paired! : o.single!), directory: o.directory ?? false })),
     })
     const connected = new Set(inputs.filter((i) => i.sources.length).map((i) => i.input.id))
-    methods.push(methodsOf(catalogue[node.module], node, connected).map((p) => p.text).join(''))
+    const flow = [
+      ...(node.parent ? [`This step was run separately for each ${node.parent}.`] : []),
+      ...runs.filter((u) => u !== 'sample' && u !== node.parent && sets.some((x) => x.id === u)).map((u) => `It was run for every file of ${u}.`),
+      ...conditions[node.id].map((c) => `It was run only if ${c.param} was ${c.given ? 'provided' : 'not provided'}.`),
+    ]
+    methods.push([methodsOf(catalogue[node.module], node, connected).map((p) => p.text).join(''), ...flow].join(' '))
   }
+  const loops = graph.nodes.filter((n) => n.type === 'for')
+  for (const n of loops) {
+    if (params.some((p) => p.name === n.id) || references.some((r) => r.param === n.id) || sets.some((x) => x.param === n.id)) throw new Error(`"${n.id}" is used as a parameter twice`)
+    params.push({ name: n.id, value: n.items.join(','), pattern: '^[A-Za-z0-9_]+(,[A-Za-z0-9_]+)*$' })
+  }
+  // a file is optional if it decides a branch and nothing that always runs needs it
+  const tested = new Set(graph.edges.filter((e) => graph.nodes.some((n) => n.type === 'if' && e.to === `${n.id}.given`)).map((e) => e.from.split('.')[0]))
+  const optional = graph.nodes.flatMap((n) => (n.type === 'reference' && tested.has(n.id) &&
+    steps.every((s) => s.when.some((c) => c.param === n.param && c.given) ||
+      !s.inputs.some((i) => i.sources.some((x) => x.kind === 'reference' && x.param === n.param))) ? [n.param] : []))
 
   const columns = [...new Set(connections.filter((c) => c.from.node.type === 'samples').map((c) => c.from.output as Column))]
-  return { name: graph.name, description: graph.description ?? '', paired, columns, references, params, fixedSamples: fetched ? [fetched.dataset] : [], steps, methods: methods.join('\n\n') }
+  return { name: graph.name, description: graph.description ?? '', paired, columns, references, params, fixedSamples: fetched ? [fetched.dataset] : [], loops: loops.map((n) => n.id), sets, optional, steps, methods: methods.join('\n\n') }
 }
 
 /** Samplesheet columns that the pipeline reads. */
