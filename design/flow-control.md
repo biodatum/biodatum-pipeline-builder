@@ -75,8 +75,7 @@ All conditions and lists are known when the pipeline starts, so neither Nextflow
 3. IF / ELSE.
 4. ×, the file set, then `variant_panel` as the test.
 
-## Open questions
-- Is joining two branches on one input clear enough, or should there be an explicit end symbol?
-- Do FOR items come only from a list given at the start, or also from a step's output (for example intervals computed from the reference)?
-  The second is much harder to generate.
-- What should the "Tested" mark mean for a pipeline with an IF: both branches run?
+## Decided (2026-12-30)
+- Joining the two branches of an IF on one input is enough; there is no end symbol.
+- FOR loops only over a list known when the pipeline starts, not over a step's output.
+- A pipeline with an IF is marked "Tested" only if both branches have run.
