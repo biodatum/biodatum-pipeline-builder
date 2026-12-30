@@ -10,6 +10,8 @@ export const ITEMS: Item[] = [
   { what: 'public', label: 'Public reads (region)', summary: 'A slice of a public human genome', category: 'Inputs', keywords: 'input test data giab hg002 download' },
   { what: 'reference', label: 'Reference file', summary: 'One file used for all samples', category: 'Inputs', keywords: 'input genome fasta' },
   ...Object.values(catalogue)
+    // the public data tools are added by the "Public reads" input, not one by one
+    .filter((m) => m.category !== 'Public data')
     .sort((a, b) => a.label.localeCompare(b.label))
     .map((m) => ({ what: m.id, label: m.label, summary: m.summary, category: m.category, keywords: m.id })),
 ]

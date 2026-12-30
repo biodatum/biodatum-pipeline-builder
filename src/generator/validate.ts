@@ -1,3 +1,4 @@
+import { readDrafts, withDrafts } from './catalogue.ts'
 import { settingErrors } from './options.ts'
 import { DATASETS, fractionError, regionError } from './public.ts'
 import type { Catalogue, Graph, GraphNode, Slot } from './types.ts'
@@ -34,8 +35,9 @@ export function outputType(catalogue: Catalogue, node: GraphNode, output: string
   return outputs && Object.hasOwn(outputs, output) ? outputs[output] : undefined
 }
 
-export function validate(graph: Graph, catalogue: Catalogue): Checked {
-  const errors: string[] = []
+export function validate(graph: Graph, released: Catalogue): Checked {
+  const errors: string[] = readDrafts(graph.drafts).errors
+  const catalogue = withDrafts(released, graph)
   const nodes = new Map<string, GraphNode>()
   const params = new Set<string>()
 

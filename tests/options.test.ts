@@ -8,7 +8,8 @@ import { argumentsOf, builderValue, methodsOf, usesDefaults, valueError } from '
 import type { Graph, GraphNode } from '../src/generator/types.ts'
 import { SAFE_ARGS, validate } from '../src/generator/validate.ts'
 import * as model from '../src/editor/model.ts'
-import { loadCatalogue, root } from '../src/load.ts'
+import { root } from '../src/load.ts'
+import { loadCatalogue } from '../src/load-tools.ts'
 
 const catalogue = loadCatalogue()
 type ModuleNode = Extract<GraphNode, { type: 'module' }>
@@ -34,23 +35,23 @@ test('catalogue settings are well formed', () => {
 })
 
 test('only settings that differ from the tool defaults are passed', () => {
-  assert.equal(args('nf-core/fastp'), '')
-  assert.equal(args('nf-core/chopper'), '-q 10 -l 500')
-  assert.equal(args('nf-core/mosdepth'), '--no-per-base')
-  assert.equal(args('biodatum/craq'), '-x map-ont')
-  assert.equal(args('nf-core/fastp', { options: { length_required: 50, cut_tail: true, qualified_quality: 15 } }), '--length_required 50 --cut_tail')
-  assert.equal(args('nf-core/picard/markduplicates', { options: { remove: true } }), '--REMOVE_DUPLICATES true')
-  assert.equal(args('nf-core/mosdepth', { options: { no_per_base: false } }), '')
-  assert.equal(args('nf-core/chopper', { options: { headcrop: 5, tailcrop: 7 } }), '-q 10 -l 500 --headcrop 5 --tailcrop 7 --trim-approach fixed-crop')
-  assert.equal(args('nf-core/fastp', { options: { window_size: 8 } }), '', 'window size alone does nothing')
-  assert.equal(args('nf-core/fastp', { options: { length_required: 50 }, args: '--verbose' }), '--length_required 50 --verbose')
+  assert.equal(args('fastp'), '')
+  assert.equal(args('chopper'), '-q 10 -l 500')
+  assert.equal(args('mosdepth'), '--no-per-base')
+  assert.equal(args('craq'), '-x map-ont')
+  assert.equal(args('fastp', { options: { length_required: 50, cut_tail: true, qualified_quality: 15 } }), '--length_required 50 --cut_tail')
+  assert.equal(args('picard_markduplicates', { options: { remove: true } }), '--REMOVE_DUPLICATES true')
+  assert.equal(args('mosdepth', { options: { no_per_base: false } }), '')
+  assert.equal(args('chopper', { options: { headcrop: 5, tailcrop: 7 } }), '-q 10 -l 500 --headcrop 5 --tailcrop 7 --trim-approach fixed-crop')
+  assert.equal(args('fastp', { options: { window_size: 8 } }), '', 'window size alone does nothing')
+  assert.equal(args('fastp', { options: { length_required: 50 }, args: '--verbose' }), '--length_required 50 --verbose')
 })
 
 test('the default toggle keeps the settings but does not apply them', () => {
   const kept = { options: { quality: 20 }, args: '--contam x', useDefaults: true }
-  assert.equal(args('nf-core/chopper', kept), '-q 10 -l 500')
-  assert.equal(usesDefaults(step('nf-core/chopper')), true)
-  assert.equal(usesDefaults(step('nf-core/chopper', { options: { quality: 20 } })), false)
+  assert.equal(args('chopper', kept), '-q 10 -l 500')
+  assert.equal(usesDefaults(step('chopper')), true)
+  assert.equal(usesDefaults(step('chopper', { options: { quality: 20 } })), false)
 })
 
 test('bad settings are refused', () => {
@@ -91,18 +92,18 @@ test('settings reach the configuration', () => {
 })
 
 test('methods text follows the settings and marks what the author must fill in', () => {
-  assert.match(methods('nf-core/fastp'), /fastp v1\.4\.0.*shorter than 15 bp.*left at their defaults/s)
-  assert.doesNotMatch(methods('nf-core/fastp'), /longer than|window|polyX/)
-  assert.match(methods('nf-core/fastp', { options: { length_required: 50, cut_tail: true } }), /shorter than 50 bp.*3' end.*window was 4 bp.*Q20/s)
-  assert.match(methods('nf-core/chopper'), /below 10 were discarded.*shorter than 500 bp/s)
-  assert.match(methods('nf-core/gatk4/haplotypecaller', { options: { emit_confidence: 'GVCF' } }), /as a GVCF.*ploidy of 2/s)
-  assert.match(methods('nf-core/fastp'), /Adapters were trimmed/)
-  assert.doesNotMatch(methods('nf-core/fastp', { options: { no_adapter_trimming: true } }), /detected|Adapters were trimmed/)
+  assert.match(methods('fastp'), /fastp v1\.4\.0.*shorter than 15 bp.*left at their defaults/s)
+  assert.doesNotMatch(methods('fastp'), /longer than|window|polyX/)
+  assert.match(methods('fastp', { options: { length_required: 50, cut_tail: true } }), /shorter than 50 bp.*3' end.*window was 4 bp.*Q20/s)
+  assert.match(methods('chopper'), /below 10 were discarded.*shorter than 500 bp/s)
+  assert.match(methods('gatk4_haplotypecaller', { options: { emit_confidence: 'GVCF' } }), /as a GVCF.*ploidy of 2/s)
+  assert.match(methods('fastp'), /Adapters were trimmed/)
+  assert.doesNotMatch(methods('fastp', { options: { no_adapter_trimming: true } }), /detected|Adapters were trimmed/)
   const gvcf = { options: { emit_confidence: 'GVCF', call_confidence: 10 } }
-  assert.doesNotMatch(methods('nf-core/gatk4/haplotypecaller', gvcf), /calling confidence/)
-  assert.equal(args('nf-core/gatk4/haplotypecaller', gvcf), '--emit-ref-confidence GVCF')
-  assert.match(methods('nf-core/fastqc', { args: '--quiet' }), /Additional arguments: --quiet\./)
-  const blanks = methodsOf(catalogue['nf-core/bwa/mem'], step('nf-core/bwa/mem')).filter((p) => p.kind === 'blank')
+  assert.doesNotMatch(methods('gatk4_haplotypecaller', gvcf), /calling confidence/)
+  assert.equal(args('gatk4_haplotypecaller', gvcf), '--emit-ref-confidence GVCF')
+  assert.match(methods('fastqc', { args: '--quiet' }), /Additional arguments: --quiet\./)
+  const blanks = methodsOf(catalogue['bwa_mem'], step('bwa_mem')).filter((p) => p.kind === 'blank')
   assert.deepEqual(blanks.map((p) => p.text), ['[reference name and version]'])
   for (const spec of Object.values(catalogue)) assert.doesNotMatch(methods(spec.id), /\{\w+\}/, spec.id)
 })

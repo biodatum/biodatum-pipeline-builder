@@ -7,10 +7,20 @@ export interface Slot {
   collect?: boolean
 }
 
-/** One argument of a Nextflow process call. */
-export type Arg =
-  | { tuple: Slot[] } // [ meta, slot, slot, ... ]
-  | { value: boolean | string | unknown[] } // a `val` or unused `path` input
+export type Arg = { tuple: Slot[] }
+
+export interface ToolInput { id: string; accepts: string[]; files: 'one' | 'reads' | 'many' | 'directory'; optional?: boolean; says?: string }
+export interface ToolOutput { id: string; type: string; path?: string; paired?: string[]; single?: string[]; directory?: boolean }
+
+/** A tool that is not released yet, as a graph carries it: enough to draw and connect it, and no code. */
+export interface DraftTool {
+  id: string
+  label: string
+  category?: string
+  summary: string
+  inputs: Pick<ToolInput, 'id' | 'accepts' | 'files' | 'optional'>[]
+  outputs: { id: string; type: string }[]
+}
 
 export type OptionValue = number | boolean | string
 
@@ -46,24 +56,23 @@ export interface OptionSpec {
   quiet?: OptionValue
 }
 
+/** A tool as the editor and the validator see it (see catalogue.ts). */
 export interface ModuleSpec {
-  id: string // "<org>/<tool>[/<subcommand>]"
+  id: string
   label: string
   category: string
   summary: string
-  process: string
   args: Arg[]
-  outputs: Record<string, string> // emit name -> data type
-  userArgs?: 'args' | 'args2'
+  outputs: Record<string, string> // output name -> data type
+  /** Whether extra arguments can be given. */
+  userArgs?: boolean
   options?: OptionSpec[]
   /** Methods sentence for an optional input that is connected. */
   inputSays?: Record<string, string>
-  /** Version in the module's environment file; checked by a test. */
   version: string
-  /** Methods text; "{version}" is filled in, "[...]" is for the author. */
+  /** Methods text; "[...]" is for the author. */
   methods: string
-  /** Trusted Groovy expressions from the catalogue, written into conf/modules.config. */
-  config?: { args?: string; prefix?: string }
+  draft?: boolean
 }
 
 export type Column = 'reads' | 'long_reads' | 'assembly'
@@ -87,6 +96,8 @@ export interface Graph {
   /** Layout of the short reads of every sample; used by the generators in spec/ (default: paired). */
   readLayout?: 'single' | 'paired'
   nodes: GraphNode[]
+  /** Tools the graph uses that are not released yet. */
+  drafts?: DraftTool[]
   edges: Edge[]
   /** Node positions in the editor; ignored by the generator. */
   layout?: Record<string, { x: number; y: number }>

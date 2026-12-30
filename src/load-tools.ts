@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
+import { asCatalogue } from './generator/catalogue.ts'
 import type { Resources } from './generator/spec/project.ts'
 import type { ToolSpec, Tools } from './generator/spec/plan.ts'
 import { loadTestData } from './load.ts'
@@ -15,6 +16,9 @@ export function loadTools(dir = join(import.meta.dirname, '..', 'spec', 'tools')
     return [id, { spec: parse(read('tool.yml')) as ToolSpec, script: read('run.sh'), environment, versions }]
   }))
 }
+
+/** The released tools as the validator sees them. */
+export const loadCatalogue = () => asCatalogue(loadTools())
 
 export const loadFetchEnvironment = () => readFileSync(join(import.meta.dirname, '..', 'spec', 'fetch', 'environment.yml'), 'utf8')
 

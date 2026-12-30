@@ -19,57 +19,57 @@
     {
       "id": "trim",
       "type": "module",
-      "module": "nf-core/fastp"
+      "module": "fastp"
     },
     {
       "id": "bwa_index",
       "type": "module",
-      "module": "nf-core/bwa/index"
+      "module": "bwa_index"
     },
     {
       "id": "faidx",
       "type": "module",
-      "module": "nf-core/samtools/faidx"
+      "module": "samtools_faidx"
     },
     {
       "id": "dict",
       "type": "module",
-      "module": "nf-core/gatk4/createsequencedictionary"
+      "module": "gatk4_dict"
     },
     {
       "id": "align",
       "type": "module",
-      "module": "nf-core/bwa/mem"
+      "module": "bwa_mem"
     },
     {
       "id": "markdup",
       "type": "module",
-      "module": "nf-core/picard/markduplicates"
+      "module": "picard_markduplicates"
     },
     {
       "id": "bam_index",
       "type": "module",
-      "module": "nf-core/samtools/index"
+      "module": "samtools_index"
     },
     {
       "id": "coverage",
       "type": "module",
-      "module": "nf-core/mosdepth"
+      "module": "mosdepth"
     },
     {
       "id": "call",
       "type": "module",
-      "module": "nf-core/gatk4/haplotypecaller"
+      "module": "gatk4_haplotypecaller"
     },
     {
       "id": "report",
       "type": "module",
-      "module": "nf-core/multiqc"
+      "module": "multiqc"
     },
     {
       "id": "flagstat",
       "type": "module",
-      "module": "nf-core/samtools/flagstat"
+      "module": "samtools_flagstat"
     },
     {
       "id": "genome_index",

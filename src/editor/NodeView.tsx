@@ -1,7 +1,7 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
 import type { Port } from './model.ts'
 
-export type ViewData = { title: string; subtitle: string; kind: string; inputs: Port[]; outputs: Port[]; problems: string[]; learn?: string }
+export type ViewData = { title: string; subtitle: string; kind: string; draft?: boolean; inputs: Port[]; outputs: Port[]; problems: string[]; learn?: string }
 export type ViewNode = Node<ViewData, 'step'>
 
 export const typeColor = (type: string): string =>
@@ -43,9 +43,10 @@ function Row({ port, side, node }: { port: Port; side: 'in' | 'out'; node: strin
 
 export function NodeView({ id, data, selected }: NodeProps<ViewNode>) {
   return (
-    <div className={`step step-${data.kind}${selected ? ' selected' : ''}${data.problems.length ? ' has-problem' : ''}`} data-node={id}>
+    <div className={`step step-${data.kind}${selected ? ' selected' : ''}${data.problems.length ? ' has-problem' : ''}${data.draft ? ' step-draft' : ''}`} data-node={id}>
       <header>
         <strong>{id}</strong>
+        {data.draft && <b className="draft-badge" title="Not released yet">draft</b>}
         <span className="tool">
           <span>{data.title}</span>
           {data.learn && <Learn url={data.learn} tool={data.title} />}

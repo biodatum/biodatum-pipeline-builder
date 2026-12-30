@@ -71,7 +71,7 @@ function variablesOf(step: Step, planned: Plan): [string, string][] {
 }
 
 function planOf(graph: Graph, tools: Tools): Plan {
-  const converted = toSpecGraph(graph)
+  const converted = toSpecGraph(graph, tools)
   if ('reason' in converted) throw new Error(converted.reason)
   return plan(converted.graph, tools, true)
 }

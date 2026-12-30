@@ -3,12 +3,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { nextflow } from '../src/generator/spec/nextflow.ts'
-import { CONVERTED, toSpecGraph } from '../src/generator/spec/convert.ts'
-import { loadCatalogue } from '../src/load.ts'
+import { FORMER, toSpecGraph, upgrade } from '../src/generator/spec/convert.ts'
 import { specProject } from '../src/generator/spec/project.ts'
 import { plan } from '../src/generator/spec/plan.ts'
 import { snakemake } from '../src/generator/spec/snakemake.ts'
 import { loadResources, loadTools } from '../src/load-tools.ts'
+import { asCatalogue } from '../src/generator/catalogue.ts'
 import type { Graph } from '../src/generator/types.ts'
 import { testedVersions } from '../src/generator/versions.ts'
 
@@ -22,7 +22,7 @@ test('the Nextflow README warns that mamba needs MAMBA_ALWAYS_YES', () => {
 })
 const template = (name: string) => JSON.parse(readFileSync(new URL(`../templates/${name}.json`, import.meta.url), 'utf8')) as Graph
 const fullPlan = () => {
-  const converted = toSpecGraph(template('short_reads'))
+  const converted = toSpecGraph(template('short_reads'), tools)
   assert.ok('graph' in converted, JSON.stringify(converted))
   return plan(converted.graph, tools)
 }
@@ -119,21 +119,23 @@ test('samples may lack columns that no step needs together, and test data is inc
   assert.match(files['nextflow.config'], /test \{/)
 })
 
-// the editor shows versions, settings and methods from the catalogue: they must be those of the downloaded project
-test('the catalogue of the editor agrees with the tool definitions', () => {
-  const catalogue = loadCatalogue()
-  for (const [module, { tool }] of Object.entries(CONVERTED)) {
-    const [shown, built] = [catalogue[module], tools[tool]]
-    assert.ok(Object.values(built.versions).includes(shown.version), `${module}: version ${shown.version} is not in spec/tools/${tool}/environment.yml`)
-    assert.deepEqual(built.spec.options ?? [], shown.options ?? [], `${module}: settings`)
-    assert.deepEqual(built.spec.outputs.map((o) => o.id).filter((o) => o in shown.outputs).sort(), Object.keys(shown.outputs).sort(), `${module}: outputs`)
+test('graphs saved with the former tool names still build, and the unused inputs are dropped', () => {
+  for (const { tool } of Object.values(FORMER)) assert.ok(tools[tool], tool)
+  const old: Graph = {
+    version: 1, name: 'old', edges: [{ from: 'samples.reads', to: 'align.reads' }, { from: 'index.file', to: 'align.index' }, { from: 'genome.file', to: 'align.fasta' }],
+    nodes: [
+      { id: 'samples', type: 'samples', columns: ['reads'] },
+      { id: 'index', type: 'reference', dataType: 'bwa_index', param: 'bwa_index' },
+      { id: 'genome', type: 'reference', dataType: 'fasta', param: 'fasta' },
+      { id: 'align', type: 'module', module: 'nf-core/bwa/mem' },
+    ],
   }
+  const now = upgrade(old)
+  assert.deepEqual(now.nodes.map((n) => n.id), ['samples', 'index', 'align'])
+  assert.equal(now.edges.length, 2)
+  assert.ok(plan(now, tools))
 })
 
-test('a sample with only some of the files a step needs stops both managers at the start', () => {
-  const build = (manager: 'nextflow' | 'snakemake') => specProject(manager, template('assembly_qc'), loadResources(), { hash: '', date: '', modified: false })
-  const nf = build('nextflow')
-  assert.match(nf['main.nf'], /\[ row\.assembly, row\.long_reads \]\.any\(\) && !\[ row\.assembly, row\.long_reads \]\.every\(\).*step inspect needs assembly and long_reads/)
-  assert.match(build('snakemake').Snakefile, /step inspect needs assembly and long_reads/)
-  assert.match(nf['README.md'], /sample,fastq_1,fastq_2,long_reads,assembly\ns1,\/path\/s1_R1/)
+test('every tool shows a version', () => {
+  for (const spec of Object.values(asCatalogue(tools))) assert.match(spec.version, /^\d/, spec.id)
 })

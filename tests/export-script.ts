@@ -4,16 +4,16 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { commandsOf, script } from '../src/generator/commands.ts'
+import { loadTools } from '../src/load-tools.ts'
 import { toSpecGraph } from '../src/generator/spec/convert.ts'
 import { plan } from '../src/generator/spec/plan.ts'
 import { testRows, testSet } from '../src/generator/spec/test.ts'
 import { loadTestData } from '../src/load.ts'
-import { loadTools } from '../src/load-tools.ts'
 
 const [file, data, cache] = process.argv.slice(2)
 const graph = JSON.parse(readFileSync(file, 'utf8'))
 const tools = loadTools()
-const converted = toSpecGraph(graph)
+const converted = toSpecGraph(graph, loadTools())
 if ('reason' in converted) throw new Error(converted.reason)
 const test = testSet(plan(converted.graph, tools), loadTestData())
 if (!test) throw new Error('no test data fits this template')

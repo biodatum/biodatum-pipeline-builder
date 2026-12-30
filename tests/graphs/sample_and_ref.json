@@ -18,7 +18,7 @@
     {
       "id": "qv",
       "type": "module",
-      "module": "biodatum/yak/qv"
+      "module": "yak_qv"
     }
   ],
   "edges": [

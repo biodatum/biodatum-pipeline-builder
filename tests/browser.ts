@@ -12,7 +12,8 @@ import { join } from 'node:path'
 import * as model from '../src/editor/model.ts'
 import { chromium, type Page } from 'playwright-core'
 import { strFromU8, unzipSync, strToU8, zipSync } from 'fflate'
-import { loadCatalogue, root } from '../src/load.ts'
+import { root } from '../src/load.ts'
+import { loadCatalogue } from '../src/load-tools.ts'
 import { revision } from '../src/revision.ts'
 import { projectFingerprint } from '../src/generator/fingerprint.ts'
 import type { Graph } from '../src/generator/types.ts'
@@ -306,7 +307,7 @@ try {
 
   // collapsible headings
   const heading = page.getByRole('button', { name: /^.?\s*Variants/ })
-  const tool = page.locator('[data-add="nf-core/gatk4/haplotypecaller"]')
+  const tool = page.locator('[data-add="gatk4_haplotypecaller"]')
   await heading.click()
   assert.equal(await tool.count(), 0, 'a closed section hides its tools')
   await page.reload()

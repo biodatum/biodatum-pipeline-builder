@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { inOrder } from '../generator/commands.ts'
 import { DATASETS, MAX_REGION, fractionError, regionError } from '../generator/public.ts'
+import { withDrafts } from '../generator/catalogue.ts'
 import type { Column, Graph, GraphNode } from '../generator/types.ts'
 import { CommandLine } from './CommandLine.tsx'
 import { catalogue } from './data.ts'
@@ -43,8 +44,9 @@ export function Panel({ graph, node, onChange, onSelect }: Props) {
       </section>
     )
   }
-  const update = (next: GraphNode) => onChange(model.updateNode(graph, catalogue, next))
-  const spec = node.type === 'module' ? catalogue[node.module] : undefined
+  const known = withDrafts(catalogue, graph)
+  const update = (next: GraphNode) => onChange(model.updateNode(graph, known, next))
+  const spec = node.type === 'module' ? known[node.module] : undefined
   return (
     <section>
       <h2>{spec?.label ?? (node.type === 'samples' ? 'Samplesheet' : node.type === 'public' ? 'Public reads (region)' : 'Reference file')}</h2>
@@ -62,9 +64,11 @@ export function Panel({ graph, node, onChange, onSelect }: Props) {
       {spec && <p className="muted">{spec.summary}. <code>{spec.id}</code></p>}
       {spec && node.type === 'module' && (
         <>
-          <Settings key={node.id} spec={spec} node={node} onChange={update} />
+          {spec.draft
+            ? <p className="draft-note">Draft tool: not released yet. It can be drawn and connected, but no code can be made from a pipeline that uses it.</p>
+            : <Settings key={node.id} spec={spec} node={node} onChange={update} />}
           <Methods graph={graph} nodes={[node]} />
-          <CommandLine graph={graph} node={node.id} />
+          {!spec.draft && <CommandLine graph={graph} node={node.id} />}
         </>
       )}
       {node.type === 'samples' && (

@@ -13,42 +13,42 @@
     {
       "id": "bwa_index",
       "type": "module",
-      "module": "nf-core/bwa/index"
+      "module": "bwa_index"
     },
     {
       "id": "bwa_mem",
       "type": "module",
-      "module": "nf-core/bwa/mem"
+      "module": "bwa_mem"
     },
     {
       "id": "picard_markduplicates",
       "type": "module",
-      "module": "nf-core/picard/markduplicates"
+      "module": "picard_markduplicates"
     },
     {
       "id": "samtools_index",
       "type": "module",
-      "module": "nf-core/samtools/index"
+      "module": "samtools_index"
     },
     {
       "id": "samtools_faidx",
       "type": "module",
-      "module": "nf-core/samtools/faidx"
+      "module": "samtools_faidx"
     },
     {
       "id": "gatk4_createsequencedictionary",
       "type": "module",
-      "module": "nf-core/gatk4/createsequencedictionary"
+      "module": "gatk4_dict"
     },
     {
       "id": "gatk4_haplotypecaller",
       "type": "module",
-      "module": "nf-core/gatk4/haplotypecaller"
+      "module": "gatk4_haplotypecaller"
     },
     {
       "id": "samtools_flagstat",
       "type": "module",
-      "module": "nf-core/samtools/flagstat"
+      "module": "samtools_flagstat"
     }
   ],
   "edges": [
@@ -63,10 +63,6 @@
     {
       "from": "bwa_index.index",
       "to": "bwa_mem.index"
-    },
-    {
-      "from": "public.reference",
-      "to": "bwa_mem.fasta"
     },
     {
       "from": "bwa_mem.bam",

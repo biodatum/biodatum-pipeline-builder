@@ -1,8 +1,10 @@
-// Which editor pipelines the generators reading spec/tools can build, and the graph they get.
+// Graphs saved before spec/tools became the only definition name tools as "nf-core/..." and "biodatum/..."; they stay openable.
+import { asCatalogue, withDrafts } from '../catalogue.ts'
 import type { Graph } from '../types.ts'
+import type { Tools } from './plan.ts'
 
-/** Editor tool -> tool in spec/tools, and the inputs of the editor tool that the new definition does not have. */
-export const CONVERTED: Record<string, { tool: string; unused: string[] }> = {
+/** Former name -> tool in spec/tools, and the inputs of the former tool that no longer exist. */
+export const FORMER: Record<string, { tool: string; unused: string[] }> = {
   'nf-core/fastp': { tool: 'fastp', unused: [] },
   'nf-core/bwa/mem': { tool: 'bwa_mem', unused: ['fasta'] }, // used by the nf-core module for CRAM output only
   'nf-core/multiqc': { tool: 'multiqc', unused: [] },
@@ -23,19 +25,30 @@ export const CONVERTED: Record<string, { tool: string; unused: string[] }> = {
   'biodatum/craq': { tool: 'craq', unused: [] },
 }
 
-/** The graph in terms of spec/tools, or why there is none. */
-export function toSpecGraph(graph: Graph): { graph: Graph } | { reason: string } {
+/** The graph with today's tool names. */
+export function upgrade(graph: Graph): Graph {
+  const former = (module: string) => (Object.hasOwn(FORMER, module) ? FORMER[module] : undefined)
   const modules = graph.nodes.filter((n) => n.type === 'module')
-  const missing = [...new Set(modules.filter((n) => !Object.hasOwn(CONVERTED, n.module)).map((n) => n.module))]
-  if (missing.length) return { reason: `not converted yet: ${missing.join(', ')}` }
-
-  const unused = new Set(modules.flatMap((n) => CONVERTED[n.module].unused.map((port) => `${n.id}.${port}`)))
+  if (!modules.some((n) => former(n.module))) return graph
+  const unused = new Set(modules.flatMap((n) => (former(n.module)?.unused ?? []).map((port) => `${n.id}.${port}`)))
   const edges = graph.edges.filter((e) => !unused.has(e.to))
   // an input file that only fed an unused port is not asked for
   const dropped = new Set(graph.edges.filter((e) => unused.has(e.to)).map((e) => e.from.split('.')[0]))
   const still = new Set(edges.map((e) => e.from.split('.')[0]))
   const nodes = graph.nodes
     .filter((n) => !(n.type === 'reference' && dropped.has(n.id) && !still.has(n.id)))
-    .map((n) => (n.type === 'module' ? { ...n, module: CONVERTED[n.module].tool } : n))
-  return { graph: { ...graph, nodes, edges } }
+    .map((n) => (n.type === 'module' && former(n.module) ? { ...n, module: former(n.module)!.tool } : n))
+  return { ...graph, nodes, edges }
+}
+
+/** The graph as the generators take it, or why no code can be made from it. */
+export function toSpecGraph(graph: Graph, tools: Tools): { graph: Graph } | { reason: string } {
+  const next = upgrade(graph)
+  const known = withDrafts(asCatalogue(tools), next)
+  const used = [...new Set(next.nodes.flatMap((n) => (n.type === 'module' ? [n.module] : [])))]
+  const drafts = used.filter((m) => known[m]?.draft)
+  if (drafts.length) return { reason: `draft tools, not released yet: ${drafts.join(', ')}` }
+  const unknown = used.filter((m) => !Object.hasOwn(known, m))
+  if (unknown.length) return { reason: `unknown tools: ${unknown.join(', ')}` }
+  return { graph: next }
 }

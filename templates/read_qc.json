@@ -14,37 +14,37 @@
     {
       "id": "short_qc",
       "type": "module",
-      "module": "nf-core/fastqc"
+      "module": "fastqc"
     },
     {
       "id": "trim",
       "type": "module",
-      "module": "nf-core/fastp"
+      "module": "fastp"
     },
     {
       "id": "trimmed_qc",
       "type": "module",
-      "module": "nf-core/fastqc"
+      "module": "fastqc"
     },
     {
       "id": "long_qc",
       "type": "module",
-      "module": "nf-core/nanoplot"
+      "module": "nanoplot"
     },
     {
       "id": "long_filter",
       "type": "module",
-      "module": "nf-core/chopper"
+      "module": "chopper"
     },
     {
       "id": "filtered_qc",
       "type": "module",
-      "module": "nf-core/nanoplot"
+      "module": "nanoplot"
     },
     {
       "id": "report",
       "type": "module",
-      "module": "nf-core/multiqc"
+      "module": "multiqc"
     }
   ],
   "edges": [
