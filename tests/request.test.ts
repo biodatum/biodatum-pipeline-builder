@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseGraph } from '../src/editor/model.ts'
-import { pipelineRequest } from '../src/editor/request.ts'
+import { emailRequest, pipelineRequest } from '../src/editor/request.ts'
 import { readShare } from '../src/editor/share.ts'
 import { validate } from '../src/generator/validate.ts'
 import type { Graph } from '../src/generator/types.ts'
@@ -47,4 +47,17 @@ test('a pipeline too large for the address is to be attached', () => {
 
 test('an empty canvas gives the blank request', () => {
   assert.match(pipelineRequest({ version: 1, name: 'x', nodes: [], edges: [] }, catalogue).body, /Steps and tools/)
+})
+
+test('the email goes to info@biodatum.io and stays short enough for an email program', () => {
+  const mail = emailRequest(example(), catalogue)
+  assert.ok(mail.url.startsWith('mailto:info@biodatum.io?subject=Pipeline%20request%3A%20trim-classify&body='))
+  assert.ok(mail.url.length <= 1900 && !mail.url.includes('+'))
+  const hash = mail.body.split('builder:\n')[1].trim().split('.io/')[1]
+  assert.equal(parseGraph(readShare(hash), catalogue).nodes.length, example().nodes.length)
+  const large = example()
+  large.description = Array.from({ length: 3000 }, (_, i) => (i * 7919).toString(36)).join(' ')
+  const attach = emailRequest(large, catalogue)
+  assert.ok(attach.attach && attach.url.length <= 1900)
+  assert.match(emailRequest({ version: 1, name: 'x', nodes: [], edges: [] }, catalogue).body, /Steps and tools/)
 })

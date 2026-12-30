@@ -18,8 +18,8 @@ button.primary:hover:not(:disabled) { background: var(--accent-strong); }
 /* biodatum.io has no orange; this is the amber of the "In development" pill */
 .request, a.button.request { background: #b45309; border-color: #b45309; color: #fff; }
 .request:hover, a.button.request:hover { background: #92400e; }
-.download { position: relative; }
-.download .choices { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; display: grid; gap: 0.3rem; min-width: 12rem; padding: 0.4rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgb(12 27 36 / 18%); }
+.download, .requesting { position: relative; }
+.download .choices, .requesting .choices { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; display: grid; gap: 0.3rem; min-width: 12rem; padding: 0.4rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgb(12 27 36 / 18%); }
 button.danger { color: var(--danger); margin-top: 0.75rem; }
 .muted { color: var(--muted); font-size: 0.85rem; line-height: 1.45; }
 
@@ -140,7 +140,7 @@ aside code { font-size: 0.75rem; overflow-wrap: anywhere; }
   .bar kbd { display: none; }
   .bar > .download { order: 2; margin: 0; display: grid; }
   .bar > .how { order: 3; }
-  .bar > .request { order: 4; text-align: center; }
+  .bar > .requesting { order: 4; display: grid; }
   .floating { width: calc(100% - 1rem); gap: 0.25rem; padding: 0.35rem; }
   .floating .grip, .floating kbd { display: none; }
   .floating select { flex: 1 1 40%; min-width: 0; }

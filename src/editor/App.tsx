@@ -12,7 +12,8 @@ import { validate } from '../generator/validate.ts'
 import { addHeader } from '../generator/disclaimer.ts'
 import { stripMarker } from '../generator/marker.ts'
 import { readPipeline } from './importFile.ts'
-import { pipelineRequest } from './request.ts'
+import { EMAIL, emailRequest, pipelineRequest } from './request.ts'
+import { RequestMenu } from './RequestMenu.tsx'
 import { RequestDialog } from './RequestDialog.tsx'
 import { GetSkill } from './GetSkill.tsx'
 import { withDrafts } from '../generator/catalogue.ts'
@@ -322,9 +323,15 @@ function Editor() {
         <button type="button" className="load" onClick={() => setLoading(true)} title="Search the workflows and load one">
           Start from a workflow… <kbd>{LOAD_SHORTCUT}</kbd>
         </button>
-        {graph.nodes.length
-          ? <button type="button" className="request" onClick={() => setAsking(true)} title="Ask for the pipeline on the canvas: you see the text before GitHub opens">Request Workflow</button>
-          : <a className="button request" href={pipelineRequest(graph, catalogue).url} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request Workflow</a>}
+        <RequestMenu
+          onGitHub={() => (graph.nodes.length ? setAsking(true) : window.open(pipelineRequest(graph, catalogue).url, '_blank', 'noopener,noreferrer'))}
+          onEmail={() => {
+            const mail = emailRequest(graph, catalogue)
+            window.location.href = mail.url
+            // nothing tells the page whether an email program opened
+            setMessage(`${mail.attach ? 'Save the pipeline (disk button) and attach it to the email. ' : ''}If no email program opened, write to ${EMAIL}.`)
+          }}
+        />
         <button type="button" className="how" onClick={() => setHelp(true)} title="What you need and what to type, before and after downloading">How to run</button>
         <DownloadMenu
           disabled={errors.length > 0 || !!blocked}
