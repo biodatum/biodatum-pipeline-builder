@@ -64,8 +64,9 @@ A difference is explained and written down, or the manager is not released.
 - Maintainer work happens on a branch from `main`. `main` deploys the live site on every push.
 - `contrib` receives pull requests from others (`CONTRIBUTING.md`). Nothing moves from `contrib` to `main` without the maintainer reading
   every changed `run.sh`, `environment.yml`, `tool.yml` and `test.json`. Keep `contrib` up to date with `main`.
-- `.github/workflows/pr-policy.yml` uses `pull_request_target`, which has the rights of this repository: it must never check out or run
-  files of a pull request. `pr-test.yml` runs them and must never get secrets. No self-hosted runners.
+- `.github/workflows/pr-policy.yml` runs after `PR test` (`workflow_run`) with the files of `main` and may mark commits: it must never
+  check out or run files of a pull request. `pr-test.yml` runs them and must never get secrets. No self-hosted runners.
+  (GitHub blocks `pull_request_target` in public repositories by default.)
 - Actions are pinned to commits.
 - Before merging into `main`: unit, browser and stub tests and the type check pass, and every template offered has a real run for each
   manager offered.

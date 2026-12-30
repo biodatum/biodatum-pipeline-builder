@@ -24,6 +24,8 @@ Only files of tools, in `spec/tools/<id>/`:
 `nf-core/test-datasets` address pinned to a commit. A tool that takes reads needs a single-end and a paired case.
 
 ## Checks
+They start once the maintainer has allowed them to run. `policy` follows `test`.
+
 | Check | Runs your code |
 |---|---|
 | `policy`: allowed files, format, version pins, script rules, ShellCheck | no |

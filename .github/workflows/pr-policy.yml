@@ -1,25 +1,25 @@
-# Checks of pull requests from forks. Runs the scripts of the default branch and only reads the files of the pull request:
-# never add a step here that checks out or runs them.
+# Checks of pull requests, after "PR test" has finished. This runs the files of the default branch, has the right to mark a
+# commit, and only reads the files of the pull request: never add a step here that checks out or runs them.
 name: PR policy
 
 on:
-  pull_request_target:
-    branches: [main, contrib]
+  workflow_run:
+    workflows: [PR test]
+    types: [completed]
 
 permissions:
   contents: read
+  pull-requests: read
+  statuses: write
 
 jobs:
   policy:
-    if: github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEAD: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - name: Contributions go to contrib
-        if: github.base_ref != 'contrib'
-        run: |
-          echo "Open the pull request against the contrib branch."
-          exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
@@ -28,12 +28,25 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts
-      - name: Fetch the pull request as data
-        env:
-          NUMBER: ${{ github.event.pull_request.number }}
-        run: git fetch --no-tags origin "pull/$NUMBER/head"
-      - name: Check the changed files
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/check-contribution.ts "$BASE" "$HEAD"
+      - name: Check the changed files and mark the commit
+        run: |
+          set -euo pipefail
+          mark() {
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f state="$1" -f context=policy -f description="$2" \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null
+          }
+          # the event does not name pull requests from forks, so they are looked up by their head commit
+          found=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq '.[] | select(.head.sha == env.HEAD) | "\(.number) \(.base.ref) \(.base.sha) \(.head.repo.full_name)"')
+          if [[ -z $found ]]; then echo "no open pull request has this commit"; exit 0; fi
+          result=success; note="policy checks passed"
+          while read -r number branch base repo; do
+            if [[ $branch == main ]]; then
+              [[ $repo == "$GITHUB_REPOSITORY" ]] || { result=failure; note="open the pull request against contrib"; }
+            elif [[ $branch == contrib ]]; then
+              git fetch --no-tags origin "pull/$number/head"
+              node scripts/check-contribution.ts "$base" "$HEAD" || { result=failure; note="see the log of this check"; }
+            fi
+          done <<< "$found"
+          mark "$result" "$note"
+          [[ $result == success ]]
