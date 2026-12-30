@@ -1,12 +1,10 @@
 // Manager-independent part: tool definitions + graph -> the steps a workflow manager has to run.
 import { argumentsOf, methodsOf } from '../options.ts'
 import { DATASETS, REGION, SEED } from '../public.ts'
-import type { Catalogue, Column, Graph, GraphNode, OptionSpec } from '../types.ts'
+import { asCatalogue } from '../catalogue.ts'
+import type { Column, Graph, GraphNode, OptionSpec, ToolInput, ToolOutput } from '../types.ts'
 import { validate, type Connection } from '../validate.ts'
 import { testedSection } from '../versions.ts'
-
-export interface ToolInput { id: string; accepts: string[]; files: 'one' | 'reads' | 'many' | 'directory'; optional?: boolean; says?: string }
-export interface ToolOutput { id: string; type: string; path?: string; paired?: string[]; single?: string[]; directory?: boolean }
 
 export interface ToolSpec {
   schema: 1
@@ -72,27 +70,14 @@ export interface Plan {
   methods: string
 }
 
-/** The tool definitions in the shape the existing validation and settings code understand. */
-export function asCatalogue(tools: Tools): Catalogue {
-  return Object.fromEntries(Object.values(tools).map(({ spec, versions }) => [spec.id, {
-    id: spec.id, label: spec.label, category: spec.category, summary: spec.summary,
-    process: spec.id.toUpperCase(),
-    args: [{ tuple: spec.inputs.map((i) => ({ port: i.id, accepts: i.accepts, optional: i.optional, collect: i.files === 'many' })) }],
-    outputs: Object.fromEntries(spec.outputs.map((o) => [o.id, o.type])),
-    userArgs: 'args' as const,
-    options: spec.options,
-    inputSays: Object.fromEntries(spec.inputs.filter((i) => i.says).map((i) => [i.id, i.says!])),
-    version: '',
-    methods: spec.methods.replace(/\{([a-z][a-z0-9_-]*)\}/g, (all, tool) => versions[tool] ?? all),
-  }]))
-}
-
 /** `partial` also accepts a pipeline that is still being built (inputs not connected), to show its commands. */
 export function plan(graph: Graph, tools: Tools, partial = false): Plan {
   const catalogue = asCatalogue(tools)
   const { errors, order, connections } = validate(graph, catalogue)
   const fatal = partial ? errors.filter((e) => !/ is not connected$|^the pipeline has no modules$/.test(e)) : errors
   if (fatal.length) throw new Error(`invalid graph:\n  ${fatal.join('\n  ')}`)
+  const draft = order.find((n) => !Object.hasOwn(tools, n.module))
+  if (draft) throw new Error(`draft tools have no code yet: ${draft.module}`)
 
   const fetched = graph.nodes.find((n) => n.type === 'public')
   // the public reads are always pairs

@@ -1,5 +1,7 @@
 # Tool definitions (draft 1)
 
+These folders are the only definition of a tool: the editor, the generators and the exported script all read them.
+
 Generate a project from them: `node src/cli.ts <nextflow|snakemake> spec/examples/align.json <new directory>`.
 
 One folder per tool. The generators (Nextflow, Snakemake, ...) read it and only do the wiring.
@@ -32,15 +34,6 @@ Rules:
 - Inputs arrive in separate places under their own names. A tool that wants an index next to its file links them in `run.sh`.
 - `ARGS` cannot contain quoted words. An argument that needs quoting is fixed, and belongs in `run.sh`.
 - No workflow-manager syntax in `run.sh`.
-
-## Differences from today's catalogue
-- Inputs that the nf-core modules use only for CRAM (`fasta` of `bwa_mem`, `mosdepth`, `picard_markduplicates`) are left out, as is the
-  optional `fai` input of `samtools_faidx`.
-- The public-data source is three tools (`giab_reference`, `giab_reads`, `giab_truth`) that the planner adds for a `public` node.
-  `spec/fetch/` pins the downloader for web addresses in a Snakemake samplesheet.
-- `bwa_mem` has no `fasta` input (the nf-core module uses it only for CRAM output).
-- `multiqc` has only the `reports` input (the others could not be connected in the editor).
-- `ext.args`/`ext.prefix` in `catalogue` `config` are replaced by lines in `run.sh`.
 
 ## Decided
 - 2026-12-23: one read layout (single-end or paired) per pipeline, chosen in the builder; so each rule has fixed output names.

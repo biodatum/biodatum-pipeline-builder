@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { inOrder } from '../generator/commands.ts'
 import { DATASETS, MAX_REGION, fractionError, regionError } from '../generator/public.ts'
+import { withDrafts } from '../generator/catalogue.ts'
 import type { Column, Graph, GraphNode } from '../generator/types.ts'
 import { CommandLine } from './CommandLine.tsx'
 import { catalogue } from './data.ts'
@@ -35,6 +36,7 @@ export function Panel({ graph, node, onChange, onSelect }: Props) {
     return (
       <section>
         <h2>Pipeline</h2>
+        {graph.drafts?.length ? <p className="draft-note">Uses draft tools that are not released yet: {graph.drafts.map((d) => d.label).join(', ')}. You can view, change and share it, but not download it.</p> : null}
         <Field label="Name" value={graph.name} onCommit={(name) => onChange({ ...graph, name })} hint="Letters, digits, - and _" />
         <Field label="Description" value={graph.description ?? ''} onCommit={(description) => onChange({ ...graph, description })} />
         <p className="muted">Select a step to change it. Click a dot, then another, to connect them, or drag between them. Press Delete to remove a selected step or connection.</p>
@@ -43,8 +45,9 @@ export function Panel({ graph, node, onChange, onSelect }: Props) {
       </section>
     )
   }
-  const update = (next: GraphNode) => onChange(model.updateNode(graph, catalogue, next))
-  const spec = node.type === 'module' ? catalogue[node.module] : undefined
+  const known = withDrafts(catalogue, graph)
+  const update = (next: GraphNode) => onChange(model.updateNode(graph, known, next))
+  const spec = node.type === 'module' ? known[node.module] : undefined
   return (
     <section>
       <h2>{spec?.label ?? (node.type === 'samples' ? 'Samplesheet' : node.type === 'public' ? 'Public reads (region)' : 'Reference file')}</h2>
@@ -62,9 +65,11 @@ export function Panel({ graph, node, onChange, onSelect }: Props) {
       {spec && <p className="muted">{spec.summary}. <code>{spec.id}</code></p>}
       {spec && node.type === 'module' && (
         <>
-          <Settings key={node.id} spec={spec} node={node} onChange={update} />
+          {spec.draft
+            ? <p className="draft-note">Draft tool: not released yet. It can be drawn and connected, but no code can be made from a pipeline that uses it.</p>
+            : <Settings key={node.id} spec={spec} node={node} onChange={update} />}
           <Methods graph={graph} nodes={[node]} />
-          <CommandLine graph={graph} node={node.id} />
+          {!spec.draft && <CommandLine graph={graph} node={node.id} />}
         </>
       )}
       {node.type === 'samples' && (

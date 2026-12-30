@@ -1,5 +1,7 @@
 // Graph editing operations without any UI. All functions return a new graph.
+import { readDrafts, withDrafts } from '../generator/catalogue.ts'
 import { DEFAULTS } from '../generator/public.ts'
+import { upgrade } from '../generator/spec/convert.ts'
 import type { Catalogue, Column, Graph, GraphNode, OptionValue } from '../generator/types.ts'
 import { outputType, slotsOf } from '../generator/validate.ts'
 
@@ -43,8 +45,7 @@ function add(graph: Graph, node: GraphNode, at?: { x: number; y: number }): Grap
 }
 
 export function addModule(graph: Graph, module: string, at?: { x: number; y: number }): Graph {
-  const parts = module.split('/').slice(1)
-  return add(graph, { id: freeName(ids(graph), parts.join('_')), type: 'module', module }, at)
+  return add(graph, { id: freeName(ids(graph), module), type: 'module', module }, at)
 }
 
 export function addSamples(graph: Graph, at?: { x: number; y: number }): Graph {
@@ -67,7 +68,10 @@ const end = (ref: string) => ref.slice(0, ref.indexOf('.'))
 export function removeNode(graph: Graph, id: string): Graph {
   const layout = { ...graph.layout }
   delete layout[id]
-  return { ...graph, nodes: graph.nodes.filter((n) => n.id !== id), edges: graph.edges.filter((e) => end(e.from) !== id && end(e.to) !== id), layout }
+  const nodes = graph.nodes.filter((n) => n.id !== id)
+  // a draft tool that no step uses any more is forgotten
+  const drafts = graph.drafts?.filter((d) => nodes.some((n) => n.type === 'module' && n.module === d.id))
+  return { ...graph, nodes, edges: graph.edges.filter((e) => end(e.from) !== id && end(e.to) !== id), layout, ...(graph.drafts ? { drafts } : {}) }
 }
 
 export function updateNode(graph: Graph, catalogue: Catalogue, node: GraphNode): Graph {
@@ -176,7 +180,7 @@ export function arrange(graph: Graph, catalogue: Catalogue): Graph {
 }
 
 /** Check a graph read from a file or browser storage before the editor uses it. Throws on anything unexpected. */
-export function parseGraph(data: unknown, catalogue: Catalogue): Graph {
+export function parseGraph(data: unknown, released: Catalogue): Graph {
   const fail = (why: string): never => { throw new Error(`not a pipeline graph: ${why}`) }
   const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
   const text = (v: unknown, what: string): string => (typeof v === 'string' ? v : fail(`${what} must be text`))
@@ -199,7 +203,6 @@ export function parseGraph(data: unknown, catalogue: Catalogue): Graph {
     }
     if (n.type !== 'module') return fail('unknown node type')
     const module = text(n.module, 'module')
-    if (!Object.hasOwn(catalogue, module)) fail(`unknown module "${module}"`)
     const { options, useDefaults } = n
     if (options !== undefined && (!isObject(options) || Object.values(options).some((v) => !['number', 'boolean', 'string'].includes(typeof v)))) fail('bad settings')
     if (useDefaults !== undefined && typeof useDefaults !== 'boolean') fail('bad settings')
@@ -212,25 +215,35 @@ export function parseGraph(data: unknown, catalogue: Catalogue): Graph {
       ...(useDefaults === undefined ? {} : { useDefaults: useDefaults as boolean }),
     }
   })
+  const { drafts, errors } = readDrafts(data.drafts)
+  if (errors.length) fail(errors[0])
+  const links = (data.edges as unknown[]).map((e) => {
+    if (!isObject(e)) return fail('bad edge')
+    return { from: text(e.from, 'edge'), to: text(e.to, 'edge') }
+  })
+  // former tool names are replaced before anything is looked up
+  const read = upgrade({ version: 1, name: '', nodes, edges: links })
+  const catalogue = withDrafts(released, { drafts })
+  for (const n of read.nodes) if (n.type === 'module' && !Object.hasOwn(catalogue, n.module)) fail(`unknown module "${n.module}"`)
+  const used = drafts.filter((d) => !Object.hasOwn(released, d.id) && read.nodes.some((n) => n.type === 'module' && n.module === d.id))
   let graph: Graph = {
     version: 1,
     name: text(data.name, 'name'),
     description: typeof data.description === 'string' ? data.description : '',
     ...(data.readLayout === 'single' || data.readLayout === 'paired' ? { readLayout: data.readLayout } : {}),
-    nodes,
+    nodes: read.nodes,
+    ...(used.length ? { drafts: used } : {}),
     edges: [],
     layout: {},
   }
-  for (const e of data.edges as unknown[]) {
-    if (!isObject(e)) fail('bad edge')
-    const { from, to } = e as Record<string, unknown>
-    const error = connectionError(graph, catalogue, text(from, 'edge'), text(to, 'edge'))
+  for (const { from, to } of read.edges) {
+    const error = connectionError(graph, catalogue, from, to)
     if (error) fail(`${from} to ${to}: ${error}`)
-    graph = connect(graph, catalogue, from as string, to as string)
+    graph = connect(graph, catalogue, from, to)
   }
   const saved = isObject(data.layout) ? data.layout : {}
   const arranged = arrange(graph, catalogue).layout!
-  for (const node of nodes) {
+  for (const node of graph.nodes) {
     const at = saved[node.id]
     graph.layout![node.id] = isObject(at) && Number.isFinite(at.x) && Number.isFinite(at.y) ? { x: at.x as number, y: at.y as number } : arranged[node.id]
   }

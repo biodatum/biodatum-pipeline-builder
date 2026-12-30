@@ -1,3 +1,4 @@
+import { withDrafts } from '../generator/catalogue.ts'
 import { methodsOf, type Part } from '../generator/options.ts'
 import { SEED } from '../generator/public.ts'
 import type { Graph, GraphNode, ModuleSpec } from '../generator/types.ts'
@@ -18,8 +19,9 @@ function covered(spec: ModuleSpec): string {
 export function Methods({ graph, nodes }: { graph: Graph; nodes: GraphNode[] }) {
   const steps = nodes.flatMap((n) => (n.type === 'module' ? [n] : []))
   if (!steps.length) return null
+  const known = withDrafts(catalogue, graph)
   const connected = (id: string) => new Set(graph.edges.filter((e) => e.to.startsWith(`${id}.`)).map((e) => e.to.slice(id.length + 1)))
-  const paragraphs: Part[][] = steps.map((n) => methodsOf(catalogue[n.module], n, connected(n.id)))
+  const paragraphs: Part[][] = steps.map((n) => methodsOf(known[n.module], n, connected(n.id)))
   // the input data, if one of these steps reads public data
   const source = graph.nodes.find((n) => n.type === 'public')
   if (source?.type === 'public' && graph.edges.some((e) => e.from.startsWith(`${source.id}.`) && steps.some((n) => e.to.startsWith(`${n.id}.`)))) {
@@ -30,7 +32,7 @@ export function Methods({ graph, nodes }: { graph: Graph; nodes: GraphNode[] }) 
     ])
   }
   const text = paragraphs.map((p) => p.map((part) => part.text).join('')).join(' ')
-  const what = steps.length === 1 ? covered(catalogue[steps[0].module]) : 'the tool versions, the settings that have form fields and some optional inputs'
+  const what = steps.length === 1 ? covered(known[steps[0].module]) : 'the tool versions, the settings that have form fields and some optional inputs'
   return (
     <details className="methods">
       <summary>Methods</summary>

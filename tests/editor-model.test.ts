@@ -6,7 +6,8 @@ import { highlight, section } from '../src/editor/code.ts'
 import * as model from '../src/editor/model.ts'
 import { specProject } from '../src/generator/spec/project.ts'
 import { loadResources } from '../src/load-tools.ts'
-import { loadCatalogue, root } from '../src/load.ts'
+import { root } from '../src/load.ts'
+import { loadCatalogue } from '../src/load-tools.ts'
 import type { Graph } from '../src/generator/types.ts'
 
 const catalogue = loadCatalogue()
@@ -22,8 +23,8 @@ test('templates load into the editor and generate the same project', () => {
 })
 
 test('connections are refused with a reason', () => {
-  let g: Graph = model.addModule(model.addSamples(model.emptyGraph()), 'nf-core/fastp')
-  g = model.addModule(g, 'nf-core/fastp')
+  let g: Graph = model.addModule(model.addSamples(model.emptyGraph()), 'fastp')
+  g = model.addModule(g, 'fastp')
   assert.deepEqual(g.nodes.map((n) => n.id), ['samples', 'fastp', 'fastp_2'])
   g = model.connect(g, catalogue, 'samples.reads', 'fastp.reads')
   assert.match(model.connectionError(g, catalogue, 'samples.reads', 'fastp.reads')!, /already connected/)
@@ -52,7 +53,7 @@ test('removing a samplesheet column removes its connections', () => {
 test('bad graph files are rejected', () => {
   const good = template('short_reads.json')
   for (const bad of [null, [], {}, { ...good, version: 2 }, { ...good, nodes: 'x' },
-    { ...good, nodes: [{ id: '__proto__', type: 'module', module: 'nf-core/fastp' }] },
+    { ...good, nodes: [{ id: '__proto__', type: 'module', module: 'fastp' }] },
     { ...good, nodes: [{ id: 'a', type: 'module', module: 'constructor' }] },
     { ...good, edges: [{ from: 'x.y', to: 'z.w' }] }]) {
     assert.throws(() => model.parseGraph(bad, catalogue), /not a pipeline graph/, JSON.stringify(bad)?.slice(0, 80))
@@ -66,7 +67,7 @@ test('a new step is placed where it covers no other step', () => {
     const at = model.freePlace(g, catalogue, { x: 100, y: 100 }, 300)
     for (const p of places) assert.ok(Math.abs(p.x - at.x) >= model.NODE_WIDTH || Math.abs(p.y - at.y) >= 106, `step ${i} covers another`)
     places.push(at)
-    g = model.addModule(g, 'nf-core/fastp', at)
+    g = model.addModule(g, 'fastp', at)
   }
 })
 

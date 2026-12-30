@@ -187,3 +187,10 @@ dialog.help h2 { margin: 0 0 8px; }
 dialog.help h3 { margin: 18px 0 6px; }
 dialog.help pre { overflow-x: auto; margin: 6px 0; padding: 8px 10px; background: #f3f4f6; border-radius: 6px; font-size: 12px; user-select: all; }
 dialog.help .close { float: right; }
+
+/* tools that are not released yet */
+.step-draft { border-style: dashed; }
+.step-draft header { background: #fdebd0; }
+.step-draft:not(.selected):not(.has-problem) { border-color: #d98a2b; }
+.draft-badge { font-size: 0.7rem; border: 1px dashed currentColor; border-radius: 4px; padding: 0 0.3rem; opacity: 0.8; }
+.draft-note { border: 1px dashed currentColor; border-radius: 6px; padding: 0.5rem; }

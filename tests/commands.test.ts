@@ -9,7 +9,8 @@ import { commandsOf, commandText, script } from '../src/generator/commands.ts'
 import { loadTools } from '../src/load-tools.ts'
 import { methodsOf, settingErrors } from '../src/generator/options.ts'
 import type { Graph, GraphNode } from '../src/generator/types.ts'
-import { loadCatalogue, root } from '../src/load.ts'
+import { root } from '../src/load.ts'
+import { loadCatalogue } from '../src/load-tools.ts'
 
 const catalogue = loadCatalogue()
 type ModuleNode = Extract<GraphNode, { type: 'module' }>
@@ -19,22 +20,22 @@ const template = (name: string): Graph => JSON.parse(readFileSync(join(root, 'te
 
 test('a setting cannot be repeated under another spelling in the extra arguments', () => {
   for (const [module, args] of [
-    ['nf-core/fastp', '-l 100'], ['nf-core/fastp', '-l100'], ['nf-core/fastp', '-5'], ['nf-core/chopper', '--minlength 100'],
-    ['nf-core/bwa/mem', '-k31'], ['nf-core/yak/count', '-b37'], ['nf-core/mosdepth', '-n'], ['nf-core/gatk4/haplotypecaller', '-ERC GVCF'],
-    ['nf-core/picard/markduplicates', 'REMOVE_DUPLICATES=true'], ['nf-core/picard/markduplicates', '-REMOVE_DUPLICATES true'], ['biodatum/craq', '-q 5'],
+    ['fastp', '-l 100'], ['fastp', '-l100'], ['fastp', '-5'], ['chopper', '--minlength 100'],
+    ['bwa_mem', '-k31'], ['yak_count', '-b37'], ['mosdepth', '-n'], ['gatk4_haplotypecaller', '-ERC GVCF'],
+    ['picard_markduplicates', 'REMOVE_DUPLICATES=true'], ['picard_markduplicates', '-REMOVE_DUPLICATES true'], ['craq', '-q 5'],
   ]) assert.match(errors(module, args), /with the field/, `${module} ${args}`)
-  assert.equal(errors('nf-core/fastp', '--verbose -w 4'), '')
-  assert.equal(errors('nf-core/gatk4/haplotypecaller', '-L chr1 -A Coverage'), '')
+  assert.equal(errors('fastp', '--verbose -w 4'), '')
+  assert.equal(errors('gatk4_haplotypecaller', '-L chr1 -A Coverage'), '')
 })
 
 test('extra arguments cannot point outside the working folder', () => {
   for (const args of ['--failed_out /home/someone/file.gz', '--failed_out=/etc/x', '--failed_out ../x.gz', '--failed_out a/../../x', '-o/tmp/x', '--failed_out ..'])
-    assert.match(errors('nf-core/fastp', args), /outside the working folder/, args)
-  for (const args of ['--failed_out failed.gz', '--x sub/file', '--x 0..5', '--x 1.5']) assert.equal(errors('nf-core/fastp', args), '', args)
+    assert.match(errors('fastp', args), /outside the working folder/, args)
+  for (const args of ['--failed_out failed.gz', '--x sub/file', '--x 0..5', '--x 1.5']) assert.equal(errors('fastp', args), '', args)
 })
 
 test('methods mention connected optional inputs only', () => {
-  const text = (connected: string[]) => methodsOf(catalogue['nf-core/gatk4/haplotypecaller'], step('nf-core/gatk4/haplotypecaller'), new Set(connected)).map((p) => p.text).join('')
+  const text = (connected: string[]) => methodsOf(catalogue['gatk4_haplotypecaller'], step('gatk4_haplotypecaller'), new Set(connected)).map((p) => p.text).join('')
   assert.doesNotMatch(text([]), /dbSNP|interval/)
   assert.match(text(['dbsnp', 'intervals']), /\[interval file\][\s\S]*\[dbSNP version\]/)
 })
@@ -105,7 +106,7 @@ test('the script takes many samples from a folder or a samplesheet and refuses u
 })
 
 test('an unconnected input shows as a gap', () => {
-  const graph: Graph = { version: 1, name: 'x', nodes: [step('nf-core/bwa/mem')], edges: [] }
+  const graph: Graph = { version: 1, name: 'x', nodes: [step('bwa_mem')], edges: [] }
   const text = commandText(commandsOf(graph, tools)[0])
   assert.match(text, /IN_READS1='<x\.reads>'/)
   assert.match(text, /IN_INDEX='<x\.index>'/)

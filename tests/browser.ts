@@ -12,7 +12,8 @@ import { join } from 'node:path'
 import * as model from '../src/editor/model.ts'
 import { chromium, type Page } from 'playwright-core'
 import { strFromU8, unzipSync, strToU8, zipSync } from 'fflate'
-import { loadCatalogue, root } from '../src/load.ts'
+import { root } from '../src/load.ts'
+import { loadCatalogue } from '../src/load-tools.ts'
 import { revision } from '../src/revision.ts'
 import { projectFingerprint } from '../src/generator/fingerprint.ts'
 import type { Graph } from '../src/generator/types.ts'
@@ -237,6 +238,27 @@ try {
   assert.equal(await page.locator('.step').count(), template.nodes.length - 1, 'the pipeline survives a reload')
   console.log('PASS preview, argument check, delete, reload')
 
+  // a graph with a tool that is not released: drawn and marked, but nothing can be downloaded
+  const drafted = {
+    version: 1, name: 'with-draft',
+    drafts: [{ id: 'kraken2', label: 'Kraken 2', summary: 'Classify reads by taxon', inputs: [{ id: 'reads', accepts: ['reads'], files: 'reads' }], outputs: [{ id: 'report', type: 'report' }] }],
+    nodes: [{ id: 'samples', type: 'samples', columns: ['reads'] }, { id: 'trim', type: 'module', module: 'fastp' }, { id: 'classify', type: 'module', module: 'kraken2' }, { id: 'summary', type: 'module', module: 'multiqc' }],
+    edges: [{ from: 'samples.reads', to: 'trim.reads' }, { from: 'trim.reads', to: 'classify.reads' }, { from: 'classify.report', to: 'summary.reports' }],
+  }
+  const drawing = await open(1500, 900)
+  await drawing.locator('input[type=file]').setInputFiles({ name: 'draft.graph.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(drafted)) })
+  await drawing.locator('[data-node="classify"].step-draft').waitFor()
+  assert.equal(await edgeCount(drawing), 3)
+  assert.ok(await drawing.locator('.download > button').isDisabled(), 'no download with a draft tool')
+  assert.match(await drawing.locator('aside .draft-note').innerText(), /Kraken 2/)
+  await drawing.screenshot({ path: join(shots, '9-draft.png') })
+  await drawing.locator('[data-node="classify"] header').click()
+  assert.match(await drawing.locator('aside').innerText(), /Draft tool: not released yet/)
+  await drawing.reload()
+  await drawing.locator('[data-node="classify"].step-draft').waitFor()
+  await drawing.close()
+  console.log('PASS draft tools')
+
   // templates, and a graph file that is not valid
   for (const name of ['short_reads', 'read_qc', 'assembly_qc']) {
     await workflow(page, name)
@@ -306,7 +328,7 @@ try {
 
   // collapsible headings
   const heading = page.getByRole('button', { name: /^.?\s*Variants/ })
-  const tool = page.locator('[data-add="nf-core/gatk4/haplotypecaller"]')
+  const tool = page.locator('[data-add="gatk4_haplotypecaller"]')
   await heading.click()
   assert.equal(await tool.count(), 0, 'a closed section hides its tools')
   await page.reload()

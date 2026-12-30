@@ -27,14 +27,19 @@ tests/brick.sh <tool> <nf-modules checkout> <run dir>             # writes a Bio
 ```
 Node >= 22.18. `VITE_LEARN_URL=http://localhost:4321 npm run dev` points the learn links at a local copy.
 
+## Build pipelines with an AI agent
+`skills/biodatum-pipeline/` is a skill for agents that can run commands (copy the folder to `~/.claude/skills/` for Claude Code). It
+builds a pipeline with these tools, writes the missing ones, runs the result on small data and shows it in the editor.
+
 ## Layout
 | Path | Content |
 |---|---|
 | `spec/tools/<id>/` | one tool: `tool.yml`, `run.sh`, `environment.yml`; `brick.yml` and `brick/` if it is also a Brick |
 | `src/generator/spec/` | planner and one generator per workflow manager |
 | `src/editor/` | React Flow editor; `model.ts` holds the graph operations without UI |
-| `catalogue/` | what the editor shows per tool (`modules/`), test data, test records, tested versions, learn links |
+| `catalogue/` | test data, test records, tested versions, learn links |
 | `templates/` | the five workflows |
+| `skills/` | the agent skill |
 | `tests/` | unit, browser, stub and real runs |
 
 Design decisions: `DECISIONS.md`. Rules for adding tools and the current gaps: `DEVELOPMENT.md`. A test plan for users: `TESTING.md`.

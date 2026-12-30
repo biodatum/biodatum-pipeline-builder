@@ -13,6 +13,7 @@ import { addHeader } from '../generator/disclaimer.ts'
 import { stripMarker } from '../generator/marker.ts'
 import { readPipeline } from './importFile.ts'
 import { requestUrl } from './request.ts'
+import { withDrafts } from '../generator/catalogue.ts'
 import { toSpecGraph } from '../generator/spec/convert.ts'
 import { MAIN_FILE, MANAGERS, specProject, type Manager } from '../generator/spec/project.ts'
 import { testedVersions } from '../generator/versions.ts'
@@ -70,9 +71,10 @@ function restore(): Graph {
 
 function toView(graph: Graph, errors: string[], selected: string | null, previous: ViewNode[]): ViewNode[] {
   const before = new Map(previous.map((n) => [n.id, n]))
+  const known = withDrafts(catalogue, graph)
   return graph.nodes.map((node) => {
-    const spec = node.type === 'module' ? catalogue[node.module] : undefined
-    const { inputs, outputs } = model.ports(node, catalogue)
+    const spec = node.type === 'module' ? known[node.module] : undefined
+    const { inputs, outputs } = model.ports(node, known)
     return {
       ...before.get(node.id),
       id: node.id,
@@ -81,6 +83,7 @@ function toView(graph: Graph, errors: string[], selected: string | null, previou
       selected: node.id === selected,
       data: {
         kind: node.type,
+        draft: spec?.draft ?? false,
         title: spec?.label ?? KINDS[node.type],
         subtitle: node.type === 'reference' ? `--${node.param} (${node.dataType})` : node.type === 'public' ? `${node.dataset} ${node.region}` : (spec?.summary ?? ''),
         inputs,
@@ -115,13 +118,15 @@ function Editor() {
   const flow = useReactFlow()
   const file = useRef<HTMLInputElement>(null)
 
+  // the released tools and the draft tools of this graph
+  const known = useMemo(() => withDrafts(catalogue, graph), [graph])
   const errors = useMemo(() => (graph.nodes.length ? validate(graph, catalogue).errors : ['Add an input (samplesheet or public reads) and some tools, or start from a workflow.']), [graph])
   const [chosen, setChosen] = useState<Manager>(() => { try { return localStorage.getItem(MANAGER_STORE) === 'snakemake' ? 'snakemake' : 'nextflow' } catch { return 'nextflow' } })
   useEffect(() => { try { localStorage.setItem(MANAGER_STORE, chosen) } catch { /* not saved */ } }, [chosen])
-  // Pipelines of converted tools are built by the generators reading spec/tools, which offer both managers.
+  // Projects are generated from spec/tools for both managers; there are none for a pipeline with draft tools.
   const spec = useMemo(() => {
     if (errors.length) return { reason: '' }
-    const converted = toSpecGraph(graph)
+    const converted = toSpecGraph(graph, tools)
     if ('reason' in converted) return converted
     try {
       const revision = __REVISION__
@@ -131,6 +136,8 @@ function Editor() {
     }
   }, [graph, errors])
   const manager: Manager = 'files' in spec ? chosen : 'nextflow'
+  // a valid pipeline that no code can be made from, e.g. one with draft tools
+  const blocked = 'reason' in spec ? spec.reason : ''
   const code = useMemo(() => {
     if (!preview || errors.length) return ''
     return 'files' in spec ? stripMarker(spec.files[manager][MAIN_FILE[manager]]) : ''
@@ -157,7 +164,7 @@ function Editor() {
   const edges: Edge[] = graph.edges.map(({ from, to }) => {
     const [source, sourceHandle] = from.split('.')
     const [target, targetHandle] = to.split('.')
-    const type = model.ports(graph.nodes.find((n) => n.id === source)!, catalogue).outputs.find((p) => p.name === sourceHandle)?.types[0] ?? ''
+    const type = model.ports(graph.nodes.find((n) => n.id === source)!, known).outputs.find((p) => p.name === sourceHandle)?.types[0] ?? ''
     const id = `${from}>${to}`
     return { id, source, sourceHandle, target, targetHandle, selected: id === selectedEdge, style: { stroke: typeColor(type), strokeWidth: id === selectedEdge ? 4 : 2 } }
   })
@@ -214,7 +221,7 @@ function Editor() {
     const box = canvas.current!.getBoundingClientRect()
     const centre = flow.screenToFlowPosition({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
     // 300 px holds all but the tallest tools
-    return model.freePlace(graph, catalogue, { x: centre.x - model.NODE_WIDTH / 2, y: centre.y - 60 }, ['samples', 'public', 'reference'].includes(what) ? 110 : 300)
+    return model.freePlace(graph, known, { x: centre.x - model.NODE_WIDTH / 2, y: centre.y - 60 }, ['samples', 'public', 'reference'].includes(what) ? 110 : 300)
   }
 
   const load = (next: Graph) => {
@@ -314,7 +321,8 @@ function Editor() {
         <a className="button request" href={requestUrl()} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request Workflow</a>
         <button type="button" className="how" onClick={() => setHelp(true)} title="What you need and what to type, before and after downloading">How to run</button>
         <DownloadMenu
-          disabled={errors.length > 0}
+          disabled={errors.length > 0 || !!blocked}
+          why={blocked ? `No download: ${blocked}` : undefined}
           onProject={() => {
             try { downloadProject(graph, manager); helpOnce() } catch (e) { setMessage(`Download failed: ${(e as Error).message}`) }
           }}
@@ -343,7 +351,7 @@ function Editor() {
         <div className="flow">
         <FloatingMenu>
           <select aria-label="Workflow manager" value={manager} onChange={(e) => setChosen(e.target.value as Manager)}
-            title={'reason' in spec && spec.reason ? `Snakemake is not available: ${spec.reason}` : 'Workflow manager of the downloaded project'}>
+            title={'reason' in spec && spec.reason ? `No download: ${spec.reason}` : 'Workflow manager of the downloaded project'}>
             <option value="nextflow">{MANAGERS.nextflow}</option>
             <option value="snakemake" disabled={!!('reason' in spec && spec.reason)}>{MANAGERS.snakemake}</option>
           </select>
@@ -356,7 +364,7 @@ function Editor() {
           <span className="divider" />
           <button type="button" className="icon" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)"><UndoIcon /></button>
           <button type="button" className="icon" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><RedoIcon /></button>
-          <button type="button" className="icon" onClick={() => load(model.arrange(graph, catalogue))} aria-label="Arrange" title="Arrange the steps"><ArrangeIcon /></button>
+          <button type="button" className="icon" onClick={() => load(model.arrange(graph, known))} aria-label="Arrange" title="Arrange the steps"><ArrangeIcon /></button>
           <span className="divider" />
           <button type="button" className="icon" onClick={() => file.current?.click()} aria-label="Open" title="Open a saved pipeline (.graph.json) or a downloaded project (.zip)"><OpenIcon /></button>
           <input ref={file} type="file" accept=".zip,.json" hidden onChange={(e) => openFile(e.target)} />
@@ -381,12 +389,12 @@ function Editor() {
           onNodeClick={(_e, node) => { setSelected(node.id); setSelectedEdge(null); setJump((j) => j + 1) }}
           onEdgeClick={(_e, edge) => { setSelectedEdge(edge.id); setSelected(null) }}
           onPaneClick={() => { setSelected(null); setSelectedEdge(null) }}
-          isValidConnection={(c) => !model.connectionError(graph, catalogue, ...ends(c))}
-          onConnect={(c) => { setMessage(''); setGraph((g) => model.connect(g, catalogue, ...ends(c))) }}
+          isValidConnection={(c) => !model.connectionError(graph, known, ...ends(c))}
+          onConnect={(c) => { setMessage(''); setGraph((g) => model.connect(g, known, ...ends(c))) }}
           onConnectEnd={(_e, state) => {
             if (state.isValid === false && state.fromHandle && state.toHandle) {
               const [out, into] = state.fromHandle.type === 'source' ? [state.fromHandle, state.toHandle] : [state.toHandle, state.fromHandle]
-              setMessage(model.connectionError(graph, catalogue, `${out.nodeId}.${out.id}`, `${into.nodeId}.${into.id}`) ?? '')
+              setMessage(model.connectionError(graph, known, `${out.nodeId}.${out.id}`, `${into.nodeId}.${into.id}`) ?? '')
             }
           }}
           onBeforeDelete={async () => {
@@ -420,7 +428,7 @@ function Editor() {
             <>
               <p className="ready">All connections are complete.</p>
               <p className="muted">{testedNote ?? 'Not tested: this exact combination of steps and settings has not been run.'}</p>
-              <p className="muted">{'files' in spec ? 'Available for Nextflow and Snakemake.' : `Snakemake is not available: ${spec.reason}.`}</p>
+              <p className="muted">{'files' in spec ? 'Available for Nextflow and Snakemake.' : `No download: ${spec.reason}.`}</p>
             </>
           )}
           <p className="muted">Matching data types does not make a pipeline scientifically sound: check the steps and settings. Your pipeline stays in this browser; nothing is uploaded.</p>

@@ -15,23 +15,25 @@
     {
       "id": "kmers",
       "type": "module",
-      "module": "nf-core/yak/count",
-      "options": { "bloom_bits": 37 }
+      "module": "yak_count",
+      "options": {
+        "bloom_bits": 37
+      }
     },
     {
       "id": "qv",
       "type": "module",
-      "module": "biodatum/yak/qv"
+      "module": "yak_qv"
     },
     {
       "id": "inspect",
       "type": "module",
-      "module": "biodatum/inspector"
+      "module": "inspector"
     },
     {
       "id": "craq",
       "type": "module",
-      "module": "biodatum/craq"
+      "module": "craq"
     }
   ],
   "edges": [

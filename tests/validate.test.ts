@@ -6,7 +6,8 @@ import { specProject } from '../src/generator/spec/project.ts'
 import type { Graph } from '../src/generator/types.ts'
 import { validate } from '../src/generator/validate.ts'
 import { loadResources } from '../src/load-tools.ts'
-import { loadCatalogue, root } from '../src/load.ts'
+import { root } from '../src/load.ts'
+import { loadCatalogue } from '../src/load-tools.ts'
 
 const catalogue = loadCatalogue()
 const resources = loadResources()
@@ -39,7 +40,7 @@ test('missing required inputs are reported', () => {
 test('cycles are refused', () => {
   const errors = errorsAfter((g) => {
     g.edges = g.edges.filter((e) => e.to !== 'trim.reads')
-    g.nodes.push({ id: 'again', type: 'module', module: 'nf-core/fastp' })
+    g.nodes.push({ id: 'again', type: 'module', module: 'fastp' })
     g.edges.push({ from: 'again.reads', to: 'trim.reads' }, { from: 'trim.reads', to: 'again.reads' })
   })
   assert.match(errors, /cycle/)

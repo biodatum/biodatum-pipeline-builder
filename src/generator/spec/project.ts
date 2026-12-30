@@ -23,7 +23,7 @@ export interface Resources {
 }
 
 export function specProject(manager: Manager, graph: Graph, { tools, testData, fetchEnvironment }: Resources, revision: Revision): Record<string, string> {
-  const converted = toSpecGraph(graph)
+  const converted = toSpecGraph(graph, tools)
   if ('reason' in converted) throw new Error(converted.reason)
   const planned = plan(converted.graph, tools)
   const test = testSet(planned, testData)

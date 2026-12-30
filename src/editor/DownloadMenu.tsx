@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 
 interface Props {
   disabled: boolean
+  /** Why nothing can be downloaded, if it is not one of the listed problems. */
+  why?: string
   onProject: () => void
   onCli: () => void
 }
 
 /** One "Download" button that opens the two things to download. */
-export function DownloadMenu({ disabled, onProject, onCli }: Props) {
+export function DownloadMenu({ disabled, why, onProject, onCli }: Props) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
 
@@ -28,7 +30,7 @@ export function DownloadMenu({ disabled, onProject, onCli }: Props) {
   const choose = (action: () => void) => () => { setOpen(false); action() }
   return (
     <div className="download" ref={box}>
-      <button type="button" className="primary" disabled={disabled} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="primary" disabled={disabled} title={why} aria-expanded={open} onClick={() => setOpen(!open)}>
         Download <span aria-hidden="true">▾</span>
       </button>
       {open && (
