@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "name": "variant-panel",
+  "description": "Look up curated variants in genomes: short-read genotypes (GVCF), long-read allele counts, their agreement, and haplotypes. No interpretation.",
+  "nodes": [
+    {
+      "id": "samples",
+      "type": "samples",
+      "columns": [
+        "gvcf",
+        "long_bam"
+      ]
+    },
+    {
+      "id": "panels",
+      "type": "files",
+      "dataType": "tsv",
+      "param": "panels"
+    },
+    {
+      "id": "dbsnp",
+      "type": "reference",
+      "dataType": "vcf",
+      "param": "dbsnp"
+    },
+    {
+      "id": "mask",
+      "type": "reference",
+      "dataType": "bed",
+      "param": "mask"
+    },
+    {
+      "id": "truth",
+      "type": "reference",
+      "dataType": "vcf",
+      "param": "truth_vcf"
+    },
+    {
+      "id": "sites",
+      "type": "module",
+      "module": "variants_resolvesites"
+    },
+    {
+      "id": "with_gvcf",
+      "type": "product"
+    },
+    {
+      "id": "with_bam",
+      "type": "product"
+    },
+    {
+      "id": "genotype",
+      "type": "module",
+      "module": "variants_genotypegvcf"
+    },
+    {
+      "id": "count",
+      "type": "module",
+      "module": "variants_countlong"
+    },
+    {
+      "id": "haplotypes",
+      "type": "module",
+      "module": "variants_haplotypes"
+    },
+    {
+      "id": "table",
+      "type": "module",
+      "module": "panel_report"
+    },
+    {
+      "id": "if_truth",
+      "type": "if"
+    },
+    {
+      "id": "truth_check",
+      "type": "module",
+      "module": "panel_truth_check"
+    }
+  ],
+  "edges": [
+    {
+      "from": "panels.file",
+      "to": "sites.panel"
+    },
+    {
+      "from": "dbsnp.file",
+      "to": "sites.dbsnp"
+    },
+    {
+      "from": "samples.gvcf",
+      "to": "with_gvcf.a"
+    },
+    {
+      "from": "sites.sites",
+      "to": "with_gvcf.b"
+    },
+    {
+      "from": "with_gvcf.a",
+      "to": "genotype.gvcf"
+    },
+    {
+      "from": "with_gvcf.b",
+      "to": "genotype.sites"
+    },
+    {
+      "from": "samples.long_bam",
+      "to": "with_bam.a"
+    },
+    {
+      "from": "sites.sites",
+      "to": "with_bam.b"
+    },
+    {
+      "from": "with_bam.a",
+      "to": "count.bam"
+    },
+    {
+      "from": "with_bam.b",
+      "to": "count.sites"
+    },
+    {
+      "from": "panels.file",
+      "to": "haplotypes.panel"
+    },
+    {
+      "from": "sites.sites",
+      "to": "haplotypes.sites"
+    },
+    {
+      "from": "count.reads",
+      "to": "haplotypes.reads"
+    },
+    {
+      "from": "panels.file",
+      "to": "table.panel"
+    },
+    {
+      "from": "sites.sites",
+      "to": "table.sites"
+    },
+    {
+      "from": "genotype.genotypes",
+      "to": "table.short_reads"
+    },
+    {
+      "from": "count.counts",
+      "to": "table.long_reads"
+    },
+    {
+      "from": "mask.file",
+      "to": "table.mask"
+    },
+    {
+      "from": "table.table",
+      "to": "if_truth.data"
+    },
+    {
+      "from": "truth.file",
+      "to": "if_truth.given"
+    },
+    {
+      "from": "if_truth.yes",
+      "to": "truth_check.table"
+    },
+    {
+      "from": "truth.file",
+      "to": "truth_check.truth"
+    },
+    {
+      "from": "mask.file",
+      "to": "truth_check.bed"
+    }
+  ]
+}

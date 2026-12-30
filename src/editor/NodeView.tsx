@@ -5,7 +5,7 @@ export type ViewData = { title: string; subtitle: string; kind: string; draft?: 
 export type ViewNode = Node<ViewData, 'step'>
 
 export const typeColor = (type: string): string =>
-  ({ reads: '#0f766e', long_reads: '#7c3aed', assembly: '#b45309', fasta: '#b45309', bam: '#2563eb', bai: '#60a5fa', report: '#be123c', vcf: '#15803d' })[type] ?? '#64748b'
+  ({ reads: '#0f766e', long_reads: '#7c3aed', assembly: '#b45309', gvcf: '#15803d', long_bam: '#7c3aed', fasta: '#b45309', bam: '#2563eb', bai: '#60a5fa', report: '#be123c', vcf: '#15803d' })[type] ?? '#64748b'
 
 /** Graduation hat linking to the tool's page on learn.biodatum.io. */
 function Learn({ url, tool }: { url: string; tool: string }) {

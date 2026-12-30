@@ -1,0 +1,28 @@
+schema: 1
+id: variants_haplotypes
+label: Panel haplotypes
+category: Variants
+summary: "Haplotypes of grouped sites, counted on reads that span them all"
+resources:
+  threads: 1
+  memory_gb: 4
+inputs:
+- id: panel
+  accepts:
+  - tsv
+  files: one
+- id: sites
+  accepts:
+  - sites
+  files: one
+- id: reads
+  accepts:
+  - read_alleles
+  files: one
+outputs:
+- id: haplotypes
+  type: haplotypes
+  path: '{prefix}.haplotypes.tsv'
+report_versions:
+  pysam: "python -c 'import pysam; print(pysam.__version__)'"
+methods: "Haplotypes of grouped sites were counted directly from reads spanning all sites of a group, without statistical phasing, with a custom Python script run with pysam v{pysam}."

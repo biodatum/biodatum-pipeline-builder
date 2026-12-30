@@ -70,7 +70,9 @@
                   "enum": [
                     "reads",
                     "long_reads",
-                    "assembly"
+                    "assembly",
+                    "gvcf",
+                    "long_bam"
                   ]
                 }
               }

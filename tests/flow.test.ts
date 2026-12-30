@@ -37,3 +37,8 @@ test('a file that only decides a branch may be left out', () => {
   const p = plan(graph('flow_if'), tools)
   assert.deepEqual(p.optional, ['adapters'])
 })
+
+test('no input is named like a Nextflow (Groovy) keyword, which would break the generated module', () => {
+  const reserved = 'abstract as assert boolean break byte case catch char class const continue def default do double else enum extends final finally float for goto if implements import in instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws trait transient try var void volatile while'.split(' ')
+  for (const { spec } of Object.values(tools)) for (const i of spec.inputs) assert.ok(!reserved.includes(i.id), `${spec.id}: ${i.id}`)
+})

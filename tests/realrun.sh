@@ -8,7 +8,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 run=${1:?usage: realrun.sh <run directory> [template ...]}
 shift || true
-templates=("${@:-read_qc assembly_qc short_reads trim_align public_variants optional_adapters chromosome_variants region_coverage}")
+templates=("${@:-read_qc assembly_qc short_reads trim_align public_variants optional_adapters chromosome_variants region_coverage variant_panel}")
 MANAGERS=${MANAGERS:-nextflow snakemake}
 RECORD=${RECORD:-1}
 NXF=${NXF:-nextflow}

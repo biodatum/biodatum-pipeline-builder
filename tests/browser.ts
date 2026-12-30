@@ -333,7 +333,7 @@ try {
   const loader = page.getByRole('dialog', { name: 'Start from a workflow' })
   await page.keyboard.press('Control+l')
   await loader.waitFor()
-  assert.equal(await loader.getByRole('option').count(), 8, 'every workflow is listed')
+  assert.equal(await loader.getByRole('option').count(), 9, 'every workflow is listed')
   await page.keyboard.type('asmbly')
   assert.deepEqual(await loader.locator('[data-workflow]').evaluateAll((a) => a.map((e) => e.getAttribute('data-workflow'))), ['assembly_qc'])
   await page.screenshot({ path: join(shots, '16-loader.png') })

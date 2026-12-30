@@ -6,7 +6,7 @@ import { upgrade } from '../generator/spec/convert.ts'
 import type { Catalogue, Column, Graph, GraphNode, OptionValue } from '../generator/types.ts'
 import { outputType, slotsOf, validate } from '../generator/validate.ts'
 
-export const COLUMNS: Column[] = ['reads', 'long_reads', 'assembly']
+export const COLUMNS: Column[] = ['reads', 'long_reads', 'assembly', 'gvcf', 'long_bam']
 export const NODE_WIDTH = 230
 
 export const emptyGraph = (): Graph => ({ version: 1, name: 'my-pipeline', description: '', nodes: [], edges: [], layout: {} })

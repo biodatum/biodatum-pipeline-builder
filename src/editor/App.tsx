@@ -46,7 +46,7 @@ const FIT = { padding: { top: '80px', left: '60px', right: 0.05, bottom: 0.05 },
 const SHORTCUT = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘F' : 'Ctrl+F'
 const HELP_SEEN = 'biodatum-pipeline-builder.help-seen'
 const LOAD_SHORTCUT = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘L' : 'Ctrl+L'
-const TEMPLATE_NAMES: Record<string, string> = { trim_align: 'Trim and align', short_reads: 'Short reads: variants', read_qc: 'Read QC: short and long', assembly_qc: 'Assembly QC', public_variants: 'Public data: variants', optional_adapters: 'IF: optional adapter file', chromosome_variants: 'FOR: variants by chromosome', region_coverage: '×: coverage by region list' }
+const TEMPLATE_NAMES: Record<string, string> = { trim_align: 'Trim and align', short_reads: 'Short reads: variants', read_qc: 'Read QC: short and long', assembly_qc: 'Assembly QC', public_variants: 'Public data: variants', optional_adapters: 'IF: optional adapter file', chromosome_variants: 'FOR: variants by chromosome', region_coverage: '×: coverage by region list', variant_panel: 'Variant panel: look up known variants' }
 const WORKFLOWS = Object.entries(templates).map(([id, graph]) => ({
   id,
   name: TEMPLATE_NAMES[id] ?? id,

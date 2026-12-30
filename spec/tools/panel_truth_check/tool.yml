@@ -1,0 +1,28 @@
+schema: 1
+id: panel_truth_check
+label: Panel truth check
+category: Variants
+summary: "Compare the panel genotypes with a benchmark truth set"
+resources:
+  threads: 1
+  memory_gb: 4
+inputs:
+- id: table
+  accepts:
+  - panel_table
+  files: one
+- id: truth
+  accepts:
+  - vcf
+  files: one
+- id: bed
+  accepts:
+  - bed
+  files: one
+outputs:
+- id: result
+  type: truth_result
+  path: '{prefix}.truth.tsv'
+report_versions:
+  pysam: "python -c 'import pysam; print(pysam.__version__)'"
+methods: "Panel genotypes were compared with a benchmark truth set [name and version] inside its high-confidence regions with a custom Python script using pysam v{pysam}."

@@ -1,0 +1,24 @@
+schema: 1
+id: variants_resolvesites
+label: Panel positions
+category: Variants
+summary: "Positions and alleles of a list of rsIDs, from your dbSNP file"
+resources:
+  threads: 1
+  memory_gb: 4
+inputs:
+- id: panel
+  accepts:
+  - tsv
+  files: one
+- id: dbsnp
+  accepts:
+  - vcf
+  files: one
+outputs:
+- id: sites
+  type: sites
+  path: '{prefix}.sites.tsv'
+report_versions:
+  gawk: "awk -Wversion | sed '1!d; s/.*Awk //; s/,.*//'"
+methods: "Positions and alleles of the variants were obtained by matching their rsIDs against the ID column of a local dbSNP VCF with GNU Awk v{gawk} [dbSNP build and genome assembly]."

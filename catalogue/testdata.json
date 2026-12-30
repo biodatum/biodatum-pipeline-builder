@@ -98,6 +98,27 @@
           "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/9c98cb50ec122decaa00d56af226b9136ef0ee0b/testdata/second_half.bed"
         ]
       }
+    },
+    {
+      "id": "synthetic_panel",
+      "label": "one made-up sample on a made-up 400 bp contig (no real genome), which checks the steps and their awkward cases",
+      "samples": [
+        {
+          "sample": "demo",
+          "gvcf": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/7e5fe6f6f6deae125097b7be5b3618198ce69962/testdata/variant_panel/sample.g.vcf.gz",
+          "long_bam": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/7e5fe6f6f6deae125097b7be5b3618198ce69962/testdata/variant_panel/long.bam"
+        }
+      ],
+      "references": {
+        "dbsnp": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/7e5fe6f6f6deae125097b7be5b3618198ce69962/testdata/variant_panel/dbsnp.vcf",
+        "mask": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/7e5fe6f6f6deae125097b7be5b3618198ce69962/testdata/variant_panel/mask.bed",
+        "truth_vcf": "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/7e5fe6f6f6deae125097b7be5b3618198ce69962/testdata/variant_panel/truth.vcf.gz"
+      },
+      "sets": {
+        "panels": [
+          "https://raw.githubusercontent.com/biodatum/biodatum-pipeline-builder/7e5fe6f6f6deae125097b7be5b3618198ce69962/testdata/variant_panel/demo.tsv"
+        ]
+      }
     }
   ]
 }
