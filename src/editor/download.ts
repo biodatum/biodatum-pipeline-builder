@@ -1,10 +1,13 @@
 import { strToU8, zipSync } from 'fflate'
 import type { Graph } from '../generator/types.ts'
 import { DISCLAIMER } from '../generator/disclaimer.ts'
+import { toolList } from '../generator/toollist.ts'
 import skill from '../../skills/biodatum-pipeline/SKILL.md?raw'
+import graphSchema from '../../schema/graph.schema.json?raw'
+import example from '../../templates/read_qc.json?raw'
 import type { Revision } from '../generator/about.ts'
 import { specProject, type Manager } from '../generator/spec/project.ts'
-import { resources } from './data.ts'
+import { resources, tools } from './data.ts'
 
 declare const __REVISION__: Revision
 
@@ -33,5 +36,8 @@ export function downloadProject(graph: Graph, manager: Manager) {
 export function downloadSkill() {
   // at the end: the first lines of a skill have to stay its name and description
   const text = `${skill}\n## Disclaimer\n${DISCLAIMER.slice(1).join('\n')}\n`
-  save('biodatum-pipeline-skill.zip', zipSync({ 'biodatum-pipeline/SKILL.md': strToU8(text) }) as Uint8Array<ArrayBuffer>, 'application/zip')
+  // the tool list and the format, for an agent that cannot fetch the builder
+  const files = { 'SKILL.md': text, 'TOOLS.md': `# Released tools\n\n\`\`\`\n${toolList(tools)}\`\`\`\n`, 'graph.schema.json': graphSchema, 'example.graph.json': example }
+  const entries = Object.fromEntries(Object.entries(files).map(([name, content]) => [`biodatum-pipeline/${name}`, strToU8(content)]))
+  save('biodatum-pipeline-skill.zip', zipSync(entries) as Uint8Array<ArrayBuffer>, 'application/zip')
 }

@@ -1,7 +1,7 @@
 # biodatum-pipeline-builder
 
 Draw a genomics pipeline in the browser and download it as a Nextflow or Snakemake project, or as one shell script.
-Live at https://builder.biodatum.io, in active development. Everything runs in the browser; nothing is uploaded.
+Live at https://builder.biodatum.io, in active development. Everything runs in the browser; nothing is uploaded unless you share or request a pipeline.
 
 ## What you get
 | Download | Content |

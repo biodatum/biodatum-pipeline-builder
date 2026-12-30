@@ -1,12 +1,15 @@
 ---
 name: biodatum-pipeline
-description: Build a genomics pipeline that runs end to end with the Biodatum pipeline builder (Nextflow or Snakemake), writing the tools it lacks to the builder's standard, show it in builder.biodatum.io and optionally contribute new tools. Use when someone asks to create, extend or contribute a Biodatum pipeline or tool.
+description: Design or build a genomics pipeline with the Biodatum pipeline builder (builder.biodatum.io). With a terminal it builds and runs a Nextflow or Snakemake pipeline and writes missing tools; without one it writes a graph file to open in the builder, where the pipeline can be downloaded or requested. Use when someone asks to create, extend, request or contribute a Biodatum pipeline or tool.
 ---
 
 # Build a Biodatum pipeline
 
-The goal is a project that **ran** on small test data, not only code that looks right. Needs Linux, git, Node >= 22.18, conda or mamba,
-and Nextflow or Snakemake. Check these first and say what is missing.
+First find out which mode you are in, and tell the user.
+- **Build mode:** you can run commands on a Linux computer with git, Node >= 22.18, conda or mamba, and Nextflow or Snakemake, and can
+  clone from GitHub. The goal is a project that **ran** on small test data, not only code that looks right. Follow sections 1 to 7.
+- **Design mode:** anything else, for example a chat on the web. You write a graph file; you do not run or generate pipeline code.
+  Follow "Design mode" at the end.
 
 ## Rules
 - A tool you write is code that runs on the user's computer and that nobody has reviewed. **Show `run.sh`, `environment.yml` and the
@@ -71,3 +74,51 @@ git push -u fork tool-<id>
 gh pr create --repo biodatum/biodatum-pipeline-builder --base contrib
 ```
 In the pull request say what was tested and how, and that the code was written with an AI agent. A maintainer reviews it before release.
+
+## Design mode (you cannot run commands)
+The result is one file that the user opens at https://builder.biodatum.io. There they can look at it and change it, download it if all
+its tools exist, or press **Request Workflow** to ask for it if some are missing.
+
+1. Ask what is not clear: the question to answer, the input files, single or paired reads, organism and reference.
+2. Read `TOOLS.md`. **It is the only source of tool names, inputs, outputs and settings: never guess one.** List the steps and mark each
+   as available, a setting of an available tool, or missing. Agree the list with the user.
+3. Write the graph following `graph.schema.json` (`example.graph.json` shows one). Connect an output only to an input that accepts its
+   type. Every input without `?` must be connected. Leave `layout` out.
+4. For each missing tool, add a **draft** to the graph's `drafts`: ports and a one-line summary that names the tool and what it should
+   do. A draft step has no `options`, `args` or `useDefaults`. Do not write scripts for it: none can be tested here, and the maintainer
+   writes or reviews them. Reuse the data types of `TOOLS.md` so that it connects.
+5. Give the user the whole graph as a file named `<name>.graph.json` (or one code block to save under that name). Then say:
+   "Open builder.biodatum.io, load the file with the folder button, check the diagram, then Download, or Request Workflow if steps are
+   marked draft. Nothing here has been run."
+6. If the builder refuses the file, ask for its message, correct the graph and give the whole file again.
+
+A request is public: keep sample names, patient information and file paths out of the name, the description and the arguments.
+
+A graph with one missing tool looks like this:
+
+```json
+{
+  "version": 1,
+  "name": "trim-classify",
+  "description": "Trim short reads and classify them by taxon.",
+  "drafts": [
+    { "id": "kraken2", "label": "Kraken 2", "summary": "Kraken 2: classify reads by taxon against a database",
+      "inputs": [{ "id": "reads", "accepts": ["reads"], "files": "reads" }, { "id": "database", "accepts": ["kraken2_db"], "files": "directory" }],
+      "outputs": [{ "id": "report", "type": "report" }] }
+  ],
+  "nodes": [
+    { "id": "samples", "type": "samples", "columns": ["reads"] },
+    { "id": "database", "type": "reference", "dataType": "kraken2_db", "param": "kraken2_db" },
+    { "id": "trim", "type": "module", "module": "fastp" },
+    { "id": "classify", "type": "module", "module": "kraken2" },
+    { "id": "summary", "type": "module", "module": "multiqc" }
+  ],
+  "edges": [
+    { "from": "samples.reads", "to": "trim.reads" },
+    { "from": "trim.reads", "to": "classify.reads" },
+    { "from": "database.file", "to": "classify.database" },
+    { "from": "trim.json", "to": "summary.reports" },
+    { "from": "classify.report", "to": "summary.reports" }
+  ]
+}
+```

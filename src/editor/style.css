@@ -16,8 +16,8 @@ button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent);
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.primary:hover:not(:disabled) { background: var(--accent-strong); }
 /* biodatum.io has no orange; this is the amber of the "In development" pill */
-a.button.request { background: #b45309; border-color: #b45309; color: #fff; }
-a.button.request:hover { background: #92400e; }
+.request, a.button.request { background: #b45309; border-color: #b45309; color: #fff; }
+.request:hover, a.button.request:hover { background: #92400e; }
 .download { position: relative; }
 .download .choices { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; display: grid; gap: 0.3rem; min-width: 12rem; padding: 0.4rem; background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgb(12 27 36 / 18%); }
 button.danger { color: var(--danger); margin-top: 0.75rem; }
@@ -195,3 +195,4 @@ dialog.help .close { float: right; }
 .step-draft:not(.selected):not(.has-problem) { border-color: #d98a2b; }
 .draft-badge { font-size: 0.7rem; border: 1px dashed currentColor; border-radius: 4px; padding: 0 0.3rem; opacity: 0.8; }
 .draft-note { border: 1px dashed currentColor; border-radius: 6px; padding: 0.5rem; }
+dialog.help pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 45vh; overflow-y: auto; }
