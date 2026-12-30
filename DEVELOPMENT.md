@@ -61,7 +61,12 @@ The CPUs must be equal because some tools, `bwa mem` among them, can give differ
 A difference is explained and written down, or the manager is not released.
 
 ## 6. Branches and release
-- Work on `dev` or a branch from it. `main` deploys the live site on every push.
+- Maintainer work happens on a branch from `main`. `main` deploys the live site on every push.
+- `contrib` receives pull requests from others (`CONTRIBUTING.md`). Nothing moves from `contrib` to `main` without the maintainer reading
+  every changed `run.sh`, `environment.yml`, `tool.yml` and `test.json`. Keep `contrib` up to date with `main`.
+- `.github/workflows/pr-policy.yml` uses `pull_request_target`, which has the rights of this repository: it must never check out or run
+  files of a pull request. `pr-test.yml` runs them and must never get secrets. No self-hosted runners.
+- Actions are pinned to commits.
 - Before merging into `main`: unit, browser and stub tests and the type check pass, and every template offered has a real run for each
   manager offered.
 - Nothing is pushed or merged without review.
