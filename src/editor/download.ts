@@ -1,5 +1,7 @@
 import { strToU8, zipSync } from 'fflate'
 import type { Graph } from '../generator/types.ts'
+import { DISCLAIMER } from '../generator/disclaimer.ts'
+import skill from '../../skills/biodatum-pipeline/SKILL.md?raw'
 import type { Revision } from '../generator/about.ts'
 import { specProject, type Manager } from '../generator/spec/project.ts'
 import { resources } from './data.ts'
@@ -25,4 +27,11 @@ function zip(name: string, project: Record<string, string>) {
 /** Build the project in the browser and offer it as a zip file; nothing is sent anywhere. */
 export function downloadProject(graph: Graph, manager: Manager) {
   zip(graph.name, specProject(manager, graph, resources, __REVISION__))
+}
+
+/** The agent skill as a folder to unpack into the agent's skills folder. */
+export function downloadSkill() {
+  // at the end: the first lines of a skill have to stay its name and description
+  const text = `${skill}\n## Disclaimer\n${DISCLAIMER.slice(1).join('\n')}\n`
+  save('biodatum-pipeline-skill.zip', zipSync({ 'biodatum-pipeline/SKILL.md': strToU8(text) }) as Uint8Array<ArrayBuffer>, 'application/zip')
 }

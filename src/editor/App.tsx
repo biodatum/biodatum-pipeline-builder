@@ -13,6 +13,7 @@ import { addHeader } from '../generator/disclaimer.ts'
 import { stripMarker } from '../generator/marker.ts'
 import { readPipeline } from './importFile.ts'
 import { requestUrl } from './request.ts'
+import { GetSkill } from './GetSkill.tsx'
 import { withDrafts } from '../generator/catalogue.ts'
 import { toSpecGraph } from '../generator/spec/convert.ts'
 import { MAIN_FILE, MANAGERS, specProject, type Manager } from '../generator/spec/project.ts'
@@ -114,6 +115,7 @@ function Editor() {
   const [finding, setFinding] = useState(false)
   const [loading, setLoading] = useState(false)
   const [help, setHelp] = useState(false)
+  const [skill, setSkill] = useState(false)
   const canvas = useRef<HTMLElement>(null)
   const flow = useReactFlow()
   const file = useRef<HTMLInputElement>(null)
@@ -319,6 +321,7 @@ function Editor() {
           Start from a workflow… <kbd>{LOAD_SHORTCUT}</kbd>
         </button>
         <a className="button request" href={requestUrl()} target="_blank" rel="noopener noreferrer" title="Ask for a tool or a workflow: opens a public GitHub issue">Request Workflow</a>
+        <button type="button" className="skill" onClick={() => setSkill(true)} title="Let an AI agent build pipelines with this builder">Get Skill</button>
         <button type="button" className="how" onClick={() => setHelp(true)} title="What you need and what to type, before and after downloading">How to run</button>
         <DownloadMenu
           disabled={errors.length > 0 || !!blocked}
@@ -331,6 +334,8 @@ function Editor() {
       </header>
 
       {help && <Help manager={manager} name={graph.name} readme={readmeNow()} issues={`${REPO}/issues/new`} onClose={() => setHelp(false)} />}
+
+      {skill && <GetSkill onClose={() => setSkill(false)} />}
 
       <Palette present={present} onAdd={add} />
       {loading && (
