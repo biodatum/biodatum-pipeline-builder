@@ -29,6 +29,12 @@ First find out which mode you are in, and tell the user.
 - Test with public or synthetic data. Never put the user's data, sample names or local paths into tool files, graphs or pull requests.
 - Never invent a flag: take flags and defaults from the help of the pinned version.
 - Report what ran and what did not. A completed run does not show that the results are scientifically right.
+- **Some requests cannot be drawn.** A diagram connects steps that each run once per sample (a combined report takes all samples). It
+  cannot say "once per chromosome or interval, then merge", "repeat until good enough", "only if a file is given" or "every panel against
+  every sample". If the request needs this, say so before building, in either mode. Offer a simpler version that can be drawn, saying what
+  it leaves out, or a request through **Request Workflow** that describes the missing part in the description. Never present a diagram that
+  silently drops it, and do not hide a loop or a condition inside a tool's `run.sh`. If the user wants a hand-written pipeline instead, say
+  that it is not from the builder, and that the builder cannot show or contribute it.
 
 ## 1. Get the builder
 Use `$BUILDER_DIR` if it is set; otherwise, in a new working folder:
