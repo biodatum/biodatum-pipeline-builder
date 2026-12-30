@@ -70,5 +70,59 @@
     "installer": "mamba 2.6.2",
     "profile": "-profile test,mamba",
     "tasks": 4
+  },
+  "a9e72467271dc2eb": {
+    "template": "optional_adapters",
+    "date": "2026-12-30",
+    "manager": "nextflow",
+    "version": "25.04.6",
+    "installer": "mamba 2.6.2",
+    "profile": "-profile test,mamba",
+    "tasks": 6
+  },
+  "506125e4fed604cb": {
+    "template": "optional_adapters",
+    "date": "2026-12-30",
+    "manager": "snakemake",
+    "version": "9.27.2",
+    "installer": "conda 26.7.3",
+    "profile": "--configfile test/config.yaml",
+    "tasks": 16
+  },
+  "5f3fdbe3a8b144a9": {
+    "template": "chromosome_variants",
+    "date": "2026-12-30",
+    "manager": "nextflow",
+    "version": "25.04.6",
+    "installer": "mamba 2.6.2",
+    "profile": "-profile test,mamba",
+    "tasks": 15
+  },
+  "357c98812fa6b85d": {
+    "template": "chromosome_variants",
+    "date": "2026-12-30",
+    "manager": "snakemake",
+    "version": "9.27.2",
+    "installer": "conda 26.7.3",
+    "profile": "--configfile test/config.yaml",
+    "tasks": 29
+  },
+  "f42c1c2e8c7802f7": {
+    "template": "region_coverage",
+    "date": "2026-12-30",
+    "manager": "nextflow",
+    "version": "25.04.6",
+    "installer": "mamba 2.6.2",
+    "profile": "-profile test,mamba",
+    "tasks": 10
+  },
+  "8d8df6b59bdf135b": {
+    "template": "region_coverage",
+    "date": "2026-12-30",
+    "manager": "snakemake",
+    "version": "9.27.2",
+    "installer": "conda 26.7.3",
+    "profile": "--configfile test/config.yaml",
+    "tasks": 23
   }
 }
